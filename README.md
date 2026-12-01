@@ -16,7 +16,7 @@ Durum LCD, RGB LED ve buzzer ile yerelde gösterilir; internet olmadan da çalı
 
 | Kart | Parçalar |
 |---|---|
-| Sensör kartı (ESP32) | Toprak nemi (HW-103), DHT22, LDR, MLX90614 (yaprak sıcaklığı), I2C LCD, RGB LED, buzzer |
+| Sensör kartı (ESP32) | Toprak nemi (HW-103), DHT22, LDR, I2C LCD, RGB LED, buzzer |
 | Kamera kartı (ESP32-CAM) | OV2640 kamera, flaş LED, SD kart; gündüz 5 dk, gece 30 dk'da bir (flaşlı) fotoğraf |
 
 Pin bağlantıları `CLAUDE.md` > Donanım bölümünde.

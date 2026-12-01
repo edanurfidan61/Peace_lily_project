@@ -2,7 +2,7 @@
 
 Gömülü Sistem Tasarımı dersi için iki kişilik proje (Edanur, Tolga). Sunum 14 Aralık 2026 Pazartesi sabahı, yüz yüze.
 
-Bir barış çiçeğinin susuzluğunu izleyen düzenek. Sensör kartı (ESP32) toprak nemi, hava sıcaklığı/nemi, ışık ve yaprak sıcaklığını ölçer; durumu LCD, RGB LED ve buzzer ile gösterir, veriyi ThingSpeak, Supabase ve Blynk'e gönderir. Kamera kartı (ESP32-CAM) bitkinin fotoğrafını 7/24 çeker. Python betikleri veriyi indirip görüntü özellikleri, regresyon ve karar ağacı üretir; statik bir web sayfası canlı durumu gösterir.
+Bir barış çiçeğinin susuzluğunu izleyen düzenek. Sensör kartı (ESP32) toprak nemi, hava sıcaklığı/nemi ve ışığı ölçer; durumu LCD, RGB LED ve buzzer ile gösterir, veriyi ThingSpeak, Supabase ve Blynk'e gönderir. Kamera kartı (ESP32-CAM) bitkinin fotoğrafını 7/24 çeker. Python betikleri veriyi indirip görüntü özellikleri, regresyon ve karar ağacı üretir; statik bir web sayfası canlı durumu gösterir.
 
 Üç hedef:
 1. Erken uyarı (YAKINDA_SULA)
@@ -130,7 +130,8 @@ python -m http.server -d web 8000               # web sayfasını yerelde aç
 - **Demo verisi ayrıdır.** `demo=true` ölçümler ve fotoğraflar grafiklere, timelapse'e, etiketlemeye ve modele girmez.
 - **Eğitim ve test ayrımı döngüye göredir.** Döngü 1 eğitim, Döngü 2 test. Rastgele bölme yok.
 - **Değer uydurulmaz.** Eşik ve kalibrasyon değerleri sadece `config.h`'de durur, koda sabit sayı olarak yazılmaz; değerleri `data/kalibrasyon.md`'den ya da kullanıcıdan alırsın. Test sonucu kodu çalıştırıp "beklenen" diye yazılmaz.
-- **Birim sütun adındadır:** `_yuzde` (%), `_kpa`, `delta_t` (°C, yaprak eksi hava), `nem_egimi` (%/saat, son 6 saat).
+- **Birim sütun adındadır:** `_yuzde` (%), `_kpa`, `nem_egimi` (%/saat, son 6 saat).
+- **Yaprak sıcaklığı yok.** MLX90614 arızalı çıktı (1 Aralık); `yaprak_sicaklik` ve `delta_t` şemada boş kalır, hiçbir hesapta, grafikte ya da modelde kullanılmaz. `vpd_kpa` hava sıcaklığı ve neminden hesaplanır.
 - **Zaman:** veritabanında `timestamptz`; kartlar NTP ile +03.
 - **Git'e girmeyenler:** `secrets.h`, `.env`, `data/raw/`, etiket klasörleri. Yeni bir anahtar ya da ortam değişkeni `.env.example`'a (ya da örnek `secrets.h`'ye) eklenir. Anahtarlar WhatsApp grubunda paylaşılmaz.
 - Kod ve veritabanı adları Türkçe ve ASCII'dir (`olcumler`, `aydinlatma`, `toprak_yuzde`); ğ, ü, ş, ı, ö, ç kullanılmaz.
@@ -142,12 +143,11 @@ python -m http.server -d web 8000               # web sayfasını yerelde aç
 | DHT22 | DATA → GPIO 4 | 3V3 |
 | Toprak nemi (HW-103) | VCC → GPIO 26, AO → GPIO 35 | Sadece ölçerken beslenir; açtıktan sonra ~200 ms bekle, sonra oku |
 | LDR | AO → GPIO 34 | 3V3 |
-| MLX90614 (GY-906) | SDA → 21, SCL → 22 | 0x5A, 3V3 |
-| LCD (I2C) | SDA → 21, SCL → 22 | 0x27 ya da 0x3F, 5V (I2C hattının gerilimi kontrol edilecek) |
+| LCD (I2C) | SDA → 21, SCL → 22 | 0x27 ya da 0x3F, 5V (I2C hattının gerilimi kontrol edilecek); I2C'deki tek cihaz |
 | RGB LED (ortak katot) | R → 27, G → 32, B → 33 | 220 Ω |
 | Buzzer | + → GPIO 25 | |
 
-Analog okumalar ADC1 pinlerindedir (34, 35); ADC2 WiFi açıkken çalışmaz. ESP32-CAM'de flaş GPIO4'tedir, SD kart 1-bit modda kalır.
+MLX90614 arızalı olduğu için 1 Aralık'ta devreden çıkarıldı. Analog okumalar ADC1 pinlerindedir (34, 35); ADC2 WiFi açıkken çalışmaz. ESP32-CAM'de flaş GPIO4'tedir, SD kart 1-bit modda kalır.
 
 ## Sözlük
 
@@ -161,7 +161,6 @@ Analog okumalar ADC1 pinlerindedir (34, 35); ADC2 WiFi açıkken çalışmaz. ES
 | Gözlem olayları | `sulama`, `ilk_sarkma`, `tam_solma`, `toparlandi`, `yer_degisti`, `firmware_guncellendi` |
 | İlk sarkmaya kalan süre | `ilk_sarkmaya_saat` |
 | Fotoğraf etiketi | `dik`, `hafif_sarkmis`, `solmus` |
-| Yaprak–hava sıcaklık farkı | `delta_t` |
 | Buhar basıncı açığı | `vpd_kpa` |
 | Sarkma oranı | `sarkma_orani` |
 | Yeşillik indeksi | ExG (`exg_esik`) |
