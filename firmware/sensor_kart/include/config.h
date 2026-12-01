@@ -2,7 +2,7 @@
 
 // ---------- Çalışma modu ----------
 // TEST_MODU 1: ağ yok, 2 saniyede bir seri ekrana yazar (sensörleri tek tek denerken kullan)
-#define TEST_MODU 1
+#define TEST_MODU 0
 // DEMO_MODU 1: sunum günü. 3 sn'de bir yerel ölçüm, 20 sn'de bir buluta gönderim,
 // buzzer sessiz saat tanımaz, SULA hatırlatması her dakika.
 #define DEMO_MODU 0
@@ -12,7 +12,7 @@
 #define PIN_LDR         34   // LDR modülü AO (ADC1)
 #define PIN_TOPRAK_AO   35   // HW-103 AO (ADC1)
 #define PIN_TOPRAK_VCC  26   // HW-103 VCC, sadece ölçümde HIGH
-#define PIN_SDA         21   // I2C: MLX90614 (0x5A) + LCD (0x27 ya da 0x3F) aynı hatta
+#define PIN_SDA         21   // I2C: sadece LCD (0x27 ya da 0x3F)
 #define PIN_SCL         22
 #define PIN_BUZZER      25
 #define PIN_LED_R       27
@@ -20,10 +20,12 @@
 #define PIN_LED_B       33
 
 // ---------- Gösterge donanımı ----------
-#define LCD_ADRES       0x27   // açılışta seri ekranda I2C taraması çıkar; 0x3F görürsen değiştir
-#define LCD_VAR         1
-#define RGB_ORTAK_ANOT  0      // ortak bacak 3V3'e bağlıysa 1, GND'ye bağlıysa 0
-#define BUZZER_PASIF    0      // pasif buzzer (kendisi ses üretmeyen) ise 1
+// LCD 1 Aralık'ta takılı değil: VIN'den beslenmedi, arka ışık yanmadı. Adres ölçülmedi.
+// Takılınca LCD_VAR 1 yap; açılışta seri ekrandaki I2C taramasında 0x3F görürsen adresi değiştir.
+#define LCD_ADRES       0x27
+#define LCD_VAR         0
+#define RGB_ORTAK_ANOT  1      // 1 Aralık: ortak anot, uzun bacak 3V3'te (pin LOW = renk yanar)
+#define BUZZER_PASIF    0      // 1 Aralık: aktif buzzer, düz HIGH ile ötüyor
 #define BUZZER_VAR      1
 #define SESSIZ_BAS_SAAT 22     // 22:00 - 09:00 arası buzzer susar (DEMO_MODU'nda susmaz)
 #define SESSIZ_BIT_SAAT  9

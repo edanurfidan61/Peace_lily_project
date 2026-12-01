@@ -36,7 +36,16 @@ Değerleri `firmware/sensor_kart/include/config.h`'ye de yaz.
 - Sonuç: ışık arttıkça ham değer düşüyor → `LDR_TERS 1`.
 - Oda çatı katı ve gece kullanılmıyor; gece ışığı karanlık ya da sokak lambası. `ISIK_GECE_ESIK` için bitkinin yerinde gece ölçümü E3'te (2 Aralık) yapılacak. Kapalı havada oda ışığı ~%92 çıktı; güneşli gündüz değerleri %95-100'de toplanabilir, E3'te bitkinin yerinde gündüz ölçümüyle kontrol edilecek.
 
-## MLX90614
-| Durum | Yaprak °C | Hava °C (DHT22) | ΔT |
+## Gösterge donanımı (2026-12-01)
+
+Geçici bir test programıyla (repoda değil) pinler tek tek sürüldü, sonuç gözle ve kulakla kontrol edildi.
+
+| Parça | Test | Gözlem | → config.h |
 |---|---|---|---|
-| Bitki iyi sulanmış, gündüz | | | |
+| RGB LED | Sırayla tek pin LOW, diğer ikisi HIGH; sonra üçü HIGH | 27 kırmızı, 32 yeşil, 33 mavi yandı; üçü HIGH iken söndü. Uzun bacak 3V3'te | `RGB_ORTAK_ANOT 1` |
+| Buzzer | 1 sn düz HIGH, sonra 1 sn `tone` 2000 Hz | Düz HIGH ile yüksek sesli bip; `tone` ile daha kalın bip | `BUZZER_PASIF 0` (aktif) |
+| LCD | I2C tarama | Arka ışık yanmadı; SDA/SCL'de dış pull-up yok, LCD kartı VIN'den beslenmedi. LCD çıkarıldı, adres ölçülmedi | `LCD_VAR 0` |
+
+## MLX90614
+
+Arızalı çıktı, 1 Aralık'ta devreden çıkarıldı (bkz. `IMPLEMENTATION_PLAN.md` > Alınan kararlar). 0x00 ve 0x7F adreslerinde ACK verdi ama okumalar 0x0000 ve PEC'i geçersizdi; güç, kablo, lehim, hız ve USB portu değiştirilerek denendi.

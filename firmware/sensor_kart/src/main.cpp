@@ -1,6 +1,6 @@
 // Barış Çiçeği su stresi izleme - sensör kartı (ESP32 DevKit V1)
-// Ölçer: toprak nemi (HW-080/HW-103), hava sıcaklığı ve nemi (DHT22),
-//        ışık (LDR modülü), yaprak sıcaklığı (MLX90614 / GY-906).
+// Ölçer: toprak nemi (HW-080/HW-103), hava sıcaklığı ve nemi (DHT22), ışık (LDR modülü).
+// MLX90614 (yaprak sıcaklığı) arızalı çıktığı için 1 Aralık'ta çıkarıldı.
 // Gösterir (buluttan bağımsız): 16x2 I2C LCD, RGB LED, buzzer.
 // Gönderir: ThingSpeak, Supabase, Blynk (config.h'den açılıp kapatılır).
 //
@@ -15,7 +15,6 @@
 #include <HTTPClient.h>
 #include <Wire.h>
 #include <DHT.h>
-#include <Adafruit_MLX90614.h>
 #include <LiquidCrystal_I2C.h>
 #include <math.h>
 #include <time.h>
@@ -42,9 +41,7 @@ struct Olcum {
   float havaNem = NAN;
   int isikHam = -1;
   float isikYuzde = NAN;
-  float yaprakSicaklik = NAN;
-  float deltaT = NAN;     // yaprak - hava
-  float vpdKpa = NAN;     // havanın kurutma gücü
+  float vpdKpa = NAN;     // havanın kurutma gücü, hava sıcaklığı ve neminden
   float nemEgimi = NAN;   // %/saat, son 6 saat
   float sulaEsigineSaat = NAN;
   Durum durum = NORMAL;
@@ -52,9 +49,8 @@ struct Olcum {
 };
 
 DHT dht(PIN_DHT, DHT22);
-Adafruit_MLX90614 mlx;
 LiquidCrystal_I2C lcd(LCD_ADRES, 16, 2);
-bool mlxVar = false, lcdVar = false;
+bool lcdVar = false;
 WiFiMulti wifiMulti;
 
 Olcum son;                       // en son yerel ölçüm
@@ -109,11 +105,6 @@ Olcum olc() {
   float isik = 100.0f * o.isikHam / 4095.0f;
   o.isikYuzde = LDR_TERS ? 100.0f - isik : isik;
 
-  if (mlxVar) {
-    double t = mlx.readObjectTempC();
-    if (!isnan(t) && t > -20 && t < 80) o.yaprakSicaklik = t;
-  }
-  if (!isnan(o.yaprakSicaklik) && !isnan(o.havaSicaklik)) o.deltaT = o.yaprakSicaklik - o.havaSicaklik;
   if (!isnan(o.havaSicaklik) && !isnan(o.havaNem))
     o.vpdKpa = doymusBuharKpa(o.havaSicaklik) * (1.0f - o.havaNem / 100.0f);
   return o;
@@ -219,11 +210,10 @@ void lcdGuncelle() {
     return;
   }
   lcdYaz(0, "Toprak %" + String(son.toprakYuzde, 0) + " " + DURUM_LCD[son.durum]);
-  switch ((millis() / 3000) % 4) {
+  switch ((millis() / 3000) % 3) {
     case 0: lcdYaz(1, "Hava " + String(son.havaSicaklik, 1) + "C %" + String(son.havaNem, 0)); break;
-    case 1: lcdYaz(1, "Yaprak " + String(son.yaprakSicaklik, 1) + "C"); break;
-    case 2: lcdYaz(1, "dT " + String(son.deltaT, 1) + "C Isik %" + String(son.isikYuzde, 0)); break;
-    case 3:
+    case 1: lcdYaz(1, "Isik %" + String(son.isikYuzde, 0) + " VPD " + String(son.vpdKpa, 2)); break;
+    case 2:
       if (!isnan(son.sulaEsigineSaat) && son.durum != SULA)
         lcdYaz(1, "Sula: ~" + String(son.sulaEsigineSaat, 0) + " saat");
       else
@@ -268,21 +258,23 @@ int httpsIstek(const String &yontem, const String &url, const String &govde, con
   return kod;
 }
 
+// Alan sırası: 1 toprak, 2 hava sıcaklığı, 3 hava nemi, 4 ışık, 5 ve 6 boş (eskiden MLX), 7 VPD, 8 durum.
 void thingspeakGonder(const Olcum &o) {
+  if (strlen(THINGSPEAK_YAZMA_ANAHTARI) == 0) { Serial.println("ThingSpeak: anahtar yok, atlandi"); return; }
   String g = "api_key=" + String(THINGSPEAK_YAZMA_ANAHTARI);
   if (!isnan(o.toprakYuzde)) g += "&field1=" + sayi(o.toprakYuzde, 1);
   if (!isnan(o.havaSicaklik)) g += "&field2=" + sayi(o.havaSicaklik);
   if (!isnan(o.havaNem)) g += "&field3=" + sayi(o.havaNem, 1);
   if (!isnan(o.isikYuzde)) g += "&field4=" + sayi(o.isikYuzde, 1);
-  if (!isnan(o.yaprakSicaklik)) g += "&field5=" + sayi(o.yaprakSicaklik);
-  if (!isnan(o.deltaT)) g += "&field6=" + sayi(o.deltaT);
   if (!isnan(o.vpdKpa)) g += "&field7=" + sayi(o.vpdKpa, 3);
   g += "&field8=" + String((int)o.durum);
   int kod = httpsIstek("POST", "https://api.thingspeak.com/update", g, "application/x-www-form-urlencoded");
   Serial.printf("ThingSpeak: %d\n", kod);
 }
 
+// yaprak_sicaklik ve delta_t gönderilmez; şemada boş (null) kalır.
 void supabaseGonder(const Olcum &o) {
+  if (strlen(SUPABASE_ANON_ANAHTAR) == 0) { Serial.println("Supabase: anahtar yok, atlandi"); return; }
   String j = "{";
   j += "\"toprak_ham\":" + String(o.toprakHam);
   j += ",\"toprak_yuzde\":" + sayi(o.toprakYuzde, 1);
@@ -290,8 +282,6 @@ void supabaseGonder(const Olcum &o) {
   j += ",\"hava_nem\":" + sayi(o.havaNem, 1);
   j += ",\"isik_ham\":" + String(o.isikHam);
   j += ",\"isik_yuzde\":" + sayi(o.isikYuzde, 1);
-  j += ",\"yaprak_sicaklik\":" + sayi(o.yaprakSicaklik);
-  j += ",\"delta_t\":" + sayi(o.deltaT);
   j += ",\"vpd_kpa\":" + sayi(o.vpdKpa, 3);
   j += ",\"nem_egimi\":" + sayi(o.nemEgimi, 3);
   j += ",\"durum\":" + String((int)o.durum);
@@ -305,7 +295,7 @@ void supabaseGonder(const Olcum &o) {
 }
 
 // Blynk HTTP API. Sanal pinler: V0 toprak, V1 hava sıcaklığı, V2 hava nemi,
-// V3 ışık, V4 yaprak sıcaklığı, V5 deltaT, V6 durum.
+// V3 ışık, V4 ve V5 boş (eskiden MLX), V6 durum.
 // Olay kodları ("yakinda_sula", "sula", "sulandi") Blynk şablonunda tanımlanmalı.
 void blynkOlay(const char *kod) {
   String e = "https://blynk.cloud/external/api/logEvent?token=" + String(BLYNK_TOKEN) + "&code=" + kod;
@@ -315,8 +305,7 @@ void blynkOlay(const char *kod) {
 void blynkGonder(const Olcum &o) {
   String u = "https://blynk.cloud/external/api/batch/update?token=" + String(BLYNK_TOKEN);
   u += "&V0=" + sayi(o.toprakYuzde, 1) + "&V1=" + sayi(o.havaSicaklik) + "&V2=" + sayi(o.havaNem, 1);
-  u += "&V3=" + sayi(o.isikYuzde, 1) + "&V4=" + sayi(o.yaprakSicaklik) + "&V5=" + sayi(o.deltaT);
-  u += "&V6=" + String((int)o.durum);
+  u += "&V3=" + sayi(o.isikYuzde, 1) + "&V6=" + String((int)o.durum);
   Serial.printf("Blynk: %d\n", httpsIstek("GET", u, "", nullptr));
 }
 
@@ -333,9 +322,9 @@ void yazdir(const Olcum &o) {
   struct tm t;
   char zaman[20] = "saat yok";
   if (getLocalTime(&t, 10)) strftime(zaman, sizeof(zaman), "%d.%m %H:%M:%S", &t);
-  Serial.printf("[%s] toprak ham=%d (%%%.1f)  hava=%.1fC %%%.0f  isik ham=%d (%%%.0f)  yaprak=%.2fC  dT=%.2f  VPD=%.2f  egim=%.2f%%/sa  -> %s\n",
+  Serial.printf("[%s] toprak ham=%d (%%%.1f)  hava=%.1fC %%%.0f  isik ham=%d (%%%.0f)  VPD=%.2f  egim=%.2f%%/sa  -> %s\n",
                 zaman, o.toprakHam, o.toprakYuzde, o.havaSicaklik, o.havaNem, o.isikHam, o.isikYuzde,
-                o.yaprakSicaklik, o.deltaT, o.vpdKpa, o.nemEgimi, DURUM_ADI[o.durum]);
+                o.vpdKpa, o.nemEgimi, DURUM_ADI[o.durum]);
 }
 
 void i2cTara() {
@@ -344,7 +333,7 @@ void i2cTara() {
     Wire.beginTransmission(a);
     if (Wire.endTransmission() == 0) Serial.printf(" 0x%02X", a);
   }
-  Serial.println("  (MLX90614=0x5A, LCD=0x27 ya da 0x3F)");
+  Serial.println("  (LCD=0x27 ya da 0x3F)");
 }
 
 // ================= Yerel tur: ölç, karar ver, göster =================
@@ -405,12 +394,10 @@ void setup() {
   analogSetPinAttenuation(PIN_LDR, ADC_11db);
 
   dht.begin();
-  Wire.begin(PIN_SDA, PIN_SCL);
-  i2cTara();
-  mlxVar = mlx.begin();
-  Serial.println(mlxVar ? "MLX90614 bulundu." : "MLX90614 BULUNAMADI, SDA/SCL kablolarini kontrol et.");
 
 #if LCD_VAR
+  Wire.begin(PIN_SDA, PIN_SCL);
+  i2cTara();
   Wire.beginTransmission(LCD_ADRES);
   lcdVar = Wire.endTransmission() == 0;
   if (lcdVar) {
