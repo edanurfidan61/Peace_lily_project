@@ -41,11 +41,11 @@
 #define TOPRAK_ISINMA_MS     200   // sensöre güç verdikten sonra bekleme
 #define TOPRAK_ORNEK_SAYISI   10   // ortalaması alınan okuma sayısı
 
-// ---------- Kalibrasyon (29 Kasım'da ölçüp güncelle) ----------
+// ---------- Kalibrasyon (1 Aralık 2026'da ölçüldü, bkz. data/kalibrasyon.md) ----------
 // Çatal havada (kuru) ve bir bardak suda (ıslak) iken TEST_MODU'nda okunan ham değerler.
-// Tahmini başlangıç değerleri; mutlaka kendi ölçümünle değiştir.
-#define TOPRAK_HAM_KURU   3000
-#define TOPRAK_HAM_ISLAK  1200
+// KURU = ADC tavanı (4095); havadaki gerçek değer bunun üstünde, kırpılmış.
+#define TOPRAK_HAM_KURU   4095
+#define TOPRAK_HAM_ISLAK  1286
 // LDR: çoğu modülde ışık arttıkça ham değer düşer. Sende tersiyse 0 yap.
 #define LDR_TERS 1
 
