@@ -1,18 +1,21 @@
 #!/usr/bin/env python3
-"""Toprak nemi sensörü kalibrasyon ölçümü.
+"""Sensör kartı kalibrasyon ölçümü (toprak nemi ve LDR).
 
 Kart TEST_MODU 1 ile çalışırken seri ekrandaki "toprak ham=" ve "isik ham="
-değerlerini okur, dört adımda 20'şer geçerli okuma toplar, ham okumaları
-data/kalibrasyon/toprak_ham.csv'nin sonuna ekler ve her adımın özetini yazar.
+değerlerini okur, her adımda 20 geçerli okuma toplar, ham okumaları
+data/kalibrasyon/<sensör>_ham.csv'nin sonuna ekler ve her adımın özetini yazar.
 
-- config.h'yi değiştirmez; TOPRAK_HAM_KURU / TOPRAK_HAM_ISLAK önerisini sadece ekrana yazar.
-- data/kalibrasyon.md'deki toprak tablosunu sadece onay verilirse günceller.
+- config.h'yi değiştirmez; önerilen değerleri (TOPRAK_HAM_KURU / TOPRAK_HAM_ISLAK,
+  LDR_TERS) sadece ekrana yazar.
+- data/kalibrasyon.md'deki ilgili tabloyu sadece onay verilirse (ya da --md-yaz ile) günceller.
 
 Kullanım:
-    python firmware/sensor_kart/kalibrasyon_olc.py              # etkileşimli, portu kendisi bulur
+    python firmware/sensor_kart/kalibrasyon_olc.py              # toprak, etkileşimli, portu kendisi bulur
     python firmware/sensor_kart/kalibrasyon_olc.py --port COM5
     python firmware/sensor_kart/kalibrasyon_olc.py --adim 2     # sadece 2. adım, Enter beklemez
     python firmware/sensor_kart/kalibrasyon_olc.py --adim 4 --md-yaz
+    python firmware/sensor_kart/kalibrasyon_olc.py --sensor ldr
+    python firmware/sensor_kart/kalibrasyon_olc.py --sensor ldr --adim 1
 
 PlatformIO seri ekranı açıkken çalışmaz (port meşgul olur).
 """
@@ -20,6 +23,7 @@ import argparse
 import csv
 import datetime as dt
 import difflib
+import math
 import re
 import statistics
 import sys
@@ -33,7 +37,7 @@ except ImportError:
     sys.exit("pyserial kurulu değil. Kur: pip install pyserial")
 
 KOK = Path(__file__).resolve().parents[2]
-CSV_YOLU = KOK / "data" / "kalibrasyon" / "toprak_ham.csv"
+KALIBRASYON_KLASORU = KOK / "data" / "kalibrasyon"
 MD_YOLU = KOK / "data" / "kalibrasyon.md"
 
 BAUD = 115200
@@ -43,7 +47,7 @@ SESSIZ_UYARI_SN = 15    # bu kadar süre geçerli okuma gelmezse uyar
 AZAMI_SESSIZLIK_SN = 120  # --adim modunda bu kadar süre geçerli okuma gelmezse dur
 
 # (CSV'deki adım kodu, ekranda sorulan metin, kalibrasyon.md tablosundaki Durum hücresi)
-ADIMLAR = [
+TOPRAK_ADIMLARI = [
     ("kuru_hava", "Çatal havada (kuru)",
      "Çatal havada (kuru)"),
     ("islak_su", "Çatal bardak suda (sadece metal kısım)",
@@ -53,10 +57,33 @@ ADIMLAR = [
     ("saksi_sulama_sonrasi", "Çatal saksıda, bol sulamadan 1 saat sonra",
      "Saksıda, bol sulamadan 1 saat sonra"),
 ]
+LDR_ADIMLARI = [
+    ("elle_kapali", "LDR elle kapalı", "Elle kapalı"),
+    ("oda_isigi", "Oda ışığı", "Oda ışığı"),
+    ("lamba_pencere", "Masa lambası / pencere", "Masa lambası / pencere"),
+]
 
-CSV_BASLIK = ["zaman", "oturum", "adim", "okuma_no", "toprak_ham", "isik_ham"]
-TOPRAK_RE = re.compile(r"toprak ham=(-?\d+)")
-ISIK_RE = re.compile(r"isik ham=(-?\d+)")
+SENSORLER = {
+    "toprak": {
+        "adimlar": TOPRAK_ADIMLARI,
+        "csv": KALIBRASYON_KLASORU / "toprak_ham.csv",
+        "degerler": ["toprak_ham", "isik_ham"],  # CSV'ye yazılan ham değer sütunları
+        "ana": "toprak_ham",                     # geçerli okuma için şart, özeti çıkarılan değer
+        "md_bolum": "## Toprak nemi",
+    },
+    "ldr": {
+        "adimlar": LDR_ADIMLARI,
+        "csv": KALIBRASYON_KLASORU / "ldr_ham.csv",
+        "degerler": ["isik_ham"],
+        "ana": "isik_ham",
+        "md_bolum": "## LDR",
+    },
+}
+
+DESENLER = {
+    "toprak_ham": re.compile(r"toprak ham=(-?\d+)"),
+    "isik_ham": re.compile(r"isik ham=(-?\d+)"),
+}
 
 # ESP32 kartlarındaki yaygın USB-seri çipleri
 BILINEN_USB_VID = {0x10C4: "CP210x", 0x1A86: "CH340", 0x0403: "FTDI"}
@@ -64,6 +91,10 @@ BILINEN_USB_VID = {0x10C4: "CP210x", 0x1A86: "CH340", 0x0403: "FTDI"}
 
 def simdi():
     return dt.datetime.now().astimezone()
+
+
+def csv_basligi(sensor):
+    return ["zaman", "oturum", "adim", "okuma_no"] + sensor["degerler"]
 
 
 # ---------------- Seri port ----------------
@@ -97,20 +128,21 @@ def port_ac(port):
     return s
 
 
-def satir_ayristir(satir):
-    """TEST_MODU satırından (toprak_ham, isik_ham) döndürür; geçersizse None."""
-    t = TOPRAK_RE.search(satir)
-    if not t:
+def satir_ayristir(satir, ana):
+    """TEST_MODU satırındaki ham değerleri {sütun: değer} olarak döndürür.
+
+    `ana` değer yoksa ya da ADC aralığı dışındaysa None döner.
+    """
+    sonuc = {}
+    for ad, desen in DESENLER.items():
+        m = desen.search(satir)
+        sonuc[ad] = int(m.group(1)) if m else None
+    if sonuc[ana] is None or not 0 <= sonuc[ana] <= ADC_UST:
         return None
-    toprak = int(t.group(1))
-    if not 0 <= toprak <= ADC_UST:
-        return None
-    i = ISIK_RE.search(satir)
-    isik = int(i.group(1)) if i else None
-    return toprak, isik
+    return sonuc
 
 
-def okuma_topla(s, adet, azami_sessizlik=None):
+def okuma_topla(s, adet, ana, azami_sessizlik=None):
     """Tampondaki eski satırları atıp `adet` geçerli okuma toplar.
 
     azami_sessizlik verilirse o kadar saniye geçerli okuma gelmediğinde TimeoutError atar.
@@ -131,34 +163,34 @@ def okuma_topla(s, adet, azami_sessizlik=None):
         ham = s.readline()
         if not ham.endswith(b"\n"):
             continue  # boş ya da yarım satır (tampon temizlendikten sonraki ilk satır gibi)
-        sonuc = satir_ayristir(ham.decode("utf-8", errors="replace"))
-        if sonuc is None:
+        degerler = satir_ayristir(ham.decode("utf-8", errors="replace"), ana)
+        if degerler is None:
             continue
         son_gecerli = time.monotonic()
-        toprak, isik = sonuc
-        okumalar.append((simdi(), toprak, isik))
-        print(f"  {len(okumalar):2d}/{adet}  toprak ham={toprak}  isik ham={isik}")
+        okumalar.append((simdi(), degerler))
+        metin = "  ".join(f"{ad.replace('_', ' ')}={v}" for ad, v in degerler.items())
+        print(f"  {len(okumalar):2d}/{adet}  {metin}")
     return okumalar
 
 
 # ---------------- CSV ----------------
-def csv_kontrol():
+def csv_kontrol(yol, baslik):
     """Var olan CSV'nin başlığı farklıysa ölçüme başlamadan dur."""
-    if CSV_YOLU.exists() and CSV_YOLU.stat().st_size > 0:
-        with CSV_YOLU.open(newline="", encoding="utf-8") as f:
-            baslik = next(csv.reader(f), [])
-        if baslik != CSV_BASLIK:
-            sys.exit(f"{CSV_YOLU} başlığı beklenenden farklı: {baslik}\n"
-                     f"Beklenen: {CSV_BASLIK}. Dosyaya dokunmadım.")
+    if yol.exists() and yol.stat().st_size > 0:
+        with yol.open(newline="", encoding="utf-8") as f:
+            mevcut = next(csv.reader(f), [])
+        if mevcut != baslik:
+            sys.exit(f"{yol} başlığı beklenenden farklı: {mevcut}\n"
+                     f"Beklenen: {baslik}. Dosyaya dokunmadım.")
 
 
-def csv_ekle(satirlar):
-    CSV_YOLU.parent.mkdir(parents=True, exist_ok=True)
-    yeni = not CSV_YOLU.exists() or CSV_YOLU.stat().st_size == 0
-    with CSV_YOLU.open("a", newline="", encoding="utf-8") as f:
+def csv_ekle(yol, baslik, satirlar):
+    yol.parent.mkdir(parents=True, exist_ok=True)
+    yeni = not yol.exists() or yol.stat().st_size == 0
+    with yol.open("a", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
         if yeni:
-            w.writerow(CSV_BASLIK)
+            w.writerow(baslik)
         w.writerows(satirlar)
 
 
@@ -177,7 +209,7 @@ def ozet_yaz(etiket, o, n):
           f"en büyük={o['en_buyuk']}  std={o['std']:.1f}")
 
 
-def config_onerisi(sonuclar):
+def toprak_onerisi(sonuclar, adimlar):
     print("\nconfig.h için öneri (config.h DEĞİŞTİRİLMEDİ):")
     kuru = sonuclar.get("kuru_hava")
     islak = sonuclar.get("islak_su")
@@ -193,11 +225,43 @@ def config_onerisi(sonuclar):
               "Bağlantıyı ya da ölçümü kontrol et.")
         return
     # main.cpp > hamdanYuzde ile aynı formül; önerilen değerlerle saksı ölçümleri kaç % çıkıyor
-    for kod, _, etiket in ADIMLAR[2:]:
+    for kod, _, etiket in adimlar[2:]:
         if kod in sonuclar:
             ham = sonuclar[kod]["ozet"]["ortalama"]
             yuzde = min(max(100.0 * (k - ham) / (k - i), 0.0), 100.0)
             print(f"  Bu değerlerle '{etiket}': ~%{yuzde:.0f}")
+
+
+def ldr_onerisi(sonuclar, adimlar):
+    print("\nconfig.h için öneri (config.h DEĞİŞTİRİLMEDİ):")
+    karanlik = sonuclar.get("elle_kapali")
+    aydinlik = next((sonuclar[k] for k in ("lamba_pencere", "oda_isigi") if k in sonuclar), None)
+    if not (karanlik and aydinlik):
+        print("  LDR_TERS: 'Elle kapalı' ve en az bir aydınlık adım (oda ışığı ya da lamba) gerekli.")
+        return
+    k, a = karanlik["ozet"], aydinlik["ozet"]
+    fark = a["ortalama"] - k["ortalama"]
+    if abs(fark) <= 3 * math.hypot(k["std"], a["std"]):
+        print(f"  UYARI: karanlık ile aydınlık arasındaki fark ({fark:+.0f}) gürültüden ayırt "
+              "edilemiyor. LDR bağlantısını kontrol et; LDR_TERS önerilmedi.")
+        return
+    ters = 1 if fark < 0 else 0
+    print(f"  Işık arttıkça ham değer {'düşüyor' if ters else 'artıyor'} "
+          f"(karanlık {k['ortalama']:.0f} -> aydınlık {a['ortalama']:.0f}).")
+    print(f"  #define LDR_TERS {ters}")
+    if all(c in sonuclar for c in ("elle_kapali", "oda_isigi", "lamba_pencere")):
+        o = sonuclar["oda_isigi"]["ozet"]["ortalama"]
+        l = sonuclar["lamba_pencere"]["ozet"]["ortalama"]
+        if not min(k["ortalama"], l) <= o <= max(k["ortalama"], l):
+            print("  UYARI: oda ışığı değeri karanlık ile lamba arasında değil; ölçüm koşullarını kontrol et.")
+    # main.cpp > olc() ile aynı formül; önerilen LDR_TERS ile her adımın isik_yuzde değeri
+    for kod, _, etiket in adimlar:
+        if kod in sonuclar:
+            y = 100.0 * sonuclar[kod]["ozet"]["ortalama"] / ADC_UST
+            print(f"  Bu değerle '{etiket}': isik_yuzde ~%{100.0 - y if ters else y:.0f}")
+
+
+ONERILER = {"toprak": toprak_onerisi, "ldr": ldr_onerisi}
 
 
 def hucreler(satir):
@@ -207,8 +271,8 @@ def hucreler(satir):
     return [c.strip() for c in s.strip("|").split("|")]
 
 
-def toprak_bolumu(satirlar):
-    bas = next((n for n, s in enumerate(satirlar) if s.startswith("## Toprak nemi")), None)
+def md_bolumu(satirlar, baslik):
+    bas = next((n for n, s in enumerate(satirlar) if s.startswith(baslik)), None)
     if bas is None:
         return None
     son = next((n for n in range(bas + 1, len(satirlar)) if satirlar[n].startswith("## ")),
@@ -216,7 +280,7 @@ def toprak_bolumu(satirlar):
     return bas, son
 
 
-def md_onerisi(sonuclar, mod="sor"):
+def md_onerisi(sonuclar, adimlar, bolum_basligi, mod="sor"):
     """mod: "sor" (onay ister), "goster" (sadece diff), "yaz" (sormadan yazar)."""
     if not MD_YOLU.exists():
         print(f"\n{MD_YOLU} yok, tablo önerisi atlandı.")
@@ -226,12 +290,12 @@ def md_onerisi(sonuclar, mod="sor"):
     eski = metin.split(nl)
     yeni = list(eski)
 
-    for kod, _, etiket in ADIMLAR:
+    for kod, _, etiket in adimlar:
         if kod not in sonuclar:
             continue
-        bolum = toprak_bolumu(yeni)
+        bolum = md_bolumu(yeni, bolum_basligi)
         if bolum is None:
-            print("\nkalibrasyon.md'de '## Toprak nemi' bölümü bulunamadı, tablo önerisi atlandı.")
+            print(f"\nkalibrasyon.md'de '{bolum_basligi}' bölümü bulunamadı, tablo önerisi atlandı.")
             return
         eslesen = [n for n in range(*bolum)
                    if (h := hucreler(yeni[n])) and len(h) >= 4 and h[1] == etiket]
@@ -270,24 +334,31 @@ def main():
     for akis in (sys.stdout, sys.stderr):
         if hasattr(akis, "reconfigure"):
             akis.reconfigure(encoding="utf-8", errors="replace")
-    ap = argparse.ArgumentParser(description="Toprak nemi sensörü kalibrasyon ölçümü (TEST_MODU 1).")
+    ap = argparse.ArgumentParser(description="Sensör kartı kalibrasyon ölçümü (TEST_MODU 1).")
     ap.add_argument("--port", help="Seri port, örn. COM5. Verilmezse otomatik bulunur.")
-    ap.add_argument("--adim", type=int, choices=range(1, len(ADIMLAR) + 1), metavar="1-4",
-                    help="Sadece bu adımı Enter beklemeden ölç (etkileşimsiz mod).")
+    ap.add_argument("--sensor", choices=SENSORLER, default="toprak",
+                    help="Kalibre edilecek sensör (varsayılan: toprak).")
+    ap.add_argument("--adim", type=int, metavar="N",
+                    help="Sadece bu adımı Enter beklemeden ölç (etkileşimsiz mod). Toprak 1-4, LDR 1-3.")
     ap.add_argument("--md-yaz", action="store_true",
                     help="--adim ile: kalibrasyon.md önerisini sormadan yaz. Verilmezse sadece gösterir.")
     args = ap.parse_args()
-    if args.md_yaz and not args.adim:
+    sensor = SENSORLER[args.sensor]
+    adimlar = sensor["adimlar"]
+    if args.adim is not None and not 1 <= args.adim <= len(adimlar):
+        ap.error(f"--adim {args.sensor} için 1-{len(adimlar)} arası olmalı.")
+    if args.md_yaz and args.adim is None:
         ap.error("--md-yaz sadece --adim ile kullanılır; etkileşimli modda betik zaten sorar.")
 
-    csv_kontrol()
+    baslik = csv_basligi(sensor)
+    csv_kontrol(sensor["csv"], baslik)
     s = port_ac(args.port or port_bul())
     oturum = simdi().isoformat(timespec="seconds")
-    print(f"Ham okumalar şuraya eklenecek: {CSV_YOLU}")
+    print(f"Sensör: {args.sensor}. Ham okumalar şuraya eklenecek: {sensor['csv']}")
     print(f"Her adımda {OKUMA_SAYISI} geçerli okuma toplanır "
           f"(TEST_MODU 1'de adım başına ~1 dk, TEST_MODU 0'da ~{OKUMA_SAYISI} dk).")
 
-    secili = [ADIMLAR[args.adim - 1]] if args.adim else ADIMLAR
+    secili = [adimlar[args.adim - 1]] if args.adim else adimlar
     sonuclar = {}
     try:
         for kod, soru, etiket in secili:
@@ -296,10 +367,13 @@ def main():
                     input("Hazır olunca Enter'a bas, atlamak için s yazıp Enter: ").strip().lower() == "s":
                 print("  atlandı.")
                 continue
-            okumalar = okuma_topla(s, OKUMA_SAYISI, AZAMI_SESSIZLIK_SN if args.adim else None)
-            csv_ekle([[z.isoformat(timespec="seconds"), oturum, kod, n, t, "" if i is None else i]
-                      for n, (z, t, i) in enumerate(okumalar, 1)])
-            o = ozet([t for _, t, _ in okumalar])
+            okumalar = okuma_topla(s, OKUMA_SAYISI, sensor["ana"],
+                                   AZAMI_SESSIZLIK_SN if args.adim else None)
+            csv_ekle(sensor["csv"], baslik,
+                     [[z.isoformat(timespec="seconds"), oturum, kod, n]
+                      + ["" if d[c] is None else d[c] for c in sensor["degerler"]]
+                      for n, (z, d) in enumerate(okumalar, 1)])
+            o = ozet([d[sensor["ana"]] for _, d in okumalar])
             sonuclar[kod] = {"tarih": okumalar[0][0].date().isoformat(), "ozet": o}
             ozet_yaz(etiket, o, len(okumalar))
     except KeyboardInterrupt:
@@ -313,11 +387,12 @@ def main():
         print("\nHiç adım ölçülmedi.")
         return
     print("\n===== Özet =====")
-    for kod, _, etiket in ADIMLAR:
+    for kod, _, etiket in adimlar:
         if kod in sonuclar:
             ozet_yaz(etiket, sonuclar[kod]["ozet"], OKUMA_SAYISI)
-    config_onerisi(sonuclar)
-    md_onerisi(sonuclar, "yaz" if args.md_yaz else ("goster" if args.adim else "sor"))
+    ONERILER[args.sensor](sonuclar, adimlar)
+    md_onerisi(sonuclar, adimlar, sensor["md_bolum"],
+               "yaz" if args.md_yaz else ("goster" if args.adim else "sor"))
 
 
 if __name__ == "__main__":

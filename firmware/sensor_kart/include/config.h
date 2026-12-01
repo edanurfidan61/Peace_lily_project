@@ -46,7 +46,7 @@
 // KURU = ADC tavanı (4095); havadaki gerçek değer bunun üstünde, kırpılmış.
 #define TOPRAK_HAM_KURU   4095
 #define TOPRAK_HAM_ISLAK  1286
-// LDR: çoğu modülde ışık arttıkça ham değer düşer. Sende tersiyse 0 yap.
+// LDR: ışık arttıkça ham değer düşüyor (1 Aralık 2026: elle kapalı 4095, oda ~320; bkz. data/kalibrasyon.md).
 #define LDR_TERS 1
 
 // ---------- Kural tabanlı durum makinesi eşikleri (Döngü 1'den sonra güncelle) ----------
