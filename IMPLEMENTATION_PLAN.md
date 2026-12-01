@@ -24,6 +24,7 @@ Bu dosya Claude Code içindir. Kod PR'larının sırasını kişi kişi tanımla
 **Yapılacaklar**
 - `backend/schema.sql`: `fotograflar.aydinlatma` (text, sadece `gunduz` / `gece`, check), `fotograflar.demo` (boolean, not null, default false)
 - `gozlemler` olay tipine `firmware_guncellendi`
+- `olcumler.yaprak_sicaklik` ve `olcumler.delta_t` nullable olur (MLX90614 çıkarıldı, kart bu alanları göndermez); sütunlar silinmez
 - RLS: `olcumler`, `fotograflar`, `gozlemler` için anon'a sadece select ve insert; update ve delete politikası yok. Storage `fotograflar` deposunda anon sadece yükleme ve okuma; üzerine yazma ve silme yok.
 - Mevcut veritabanı için ayrı bir migration SQL'i (kullanıcı SQL Editor'de çalıştırır)
 - `tools/veri_indir.py`: `aydinlatma` ve `demo` sütunlarını da `fotograflar.csv`'ye yazar
@@ -68,15 +69,15 @@ Bu dosya Claude Code içindir. Kod PR'larının sırasını kişi kişi tanımla
 **Bitti sayılır**
 - İki referans fotoğrafta `--maske-kaydet` çıktısı bitkiyi doğru ayırıyor (kullanıcı görsel olarak onaylar).
 
-### T4 Web: sıcaklık, ΔT ve ışık grafikleri
+### T4 Web: sıcaklık, nem, VPD ve ışık grafikleri
 
 - [ ] Tamamlandı
 - Hedef: 4 Aralık
 - Branch: `web/grafikler`
-- PR başlığı: `web: sicaklik, delta T ve isik grafikleri`
+- PR başlığı: `web: sicaklik, nem, VPD ve isik grafikleri`
 
 **Yapılacaklar**
-- Hava ve yaprak sıcaklığı, ΔT, ışık grafikleri
+- Hava sıcaklığı, hava nemi, VPD ve ışık grafikleri (yaprak sıcaklığı ve ΔT yok)
 - "Son 48 saat" ve "tüm döngü" seçenekleri
 
 **Bitti sayılır**
@@ -123,7 +124,7 @@ Bu dosya Claude Code içindir. Kod PR'larının sırasını kişi kişi tanımla
 - PR başlığı: `ml: ilk sarkmaya kalan saat regresyonu`
 
 **Yapılacaklar**
-- `ml/regresyon.py`: girdiler `toprak_yuzde`, `nem_egimi`, `delta_t`, `vpd_kpa`, `isik_yuzde`; hedef `ilk_sarkmaya_saat`
+- `ml/regresyon.py`: girdiler `toprak_yuzde`, `nem_egimi`, `vpd_kpa`, `isik_yuzde`; hedef `ilk_sarkmaya_saat`
 - Döngü 1 eğitim, Döngü 2 test; ölçü MAE (saat)
 - Basit yöntemle karşılaştırma: nem eğimini sarkma nemine kadar uzatmak
 - Katsayıları web'in kullanacağı biçimde (JSON) yazar
@@ -199,11 +200,13 @@ Bu dosya Claude Code içindir. Kod PR'larının sırasını kişi kişi tanımla
 - Hedef: 1 Aralık
 - Branch: `sensor/kalibrasyon`
 - PR başlığı: `sensor: kalibrasyon degerleri girildi`
-- **Gerekli:** `TEST_MODU 1` ölçümleri (toprak kuru/ıslak ham değer, LDR yönü, LED tipi, buzzer tipi), I2C adresleri
+- **Gerekli:** `TEST_MODU 1` ölçümleri (toprak kuru/ıslak ham değer, LDR yönü, LED tipi, buzzer tipi), LCD I2C adresi
 
 **Yapılacaklar**
 - `config.h`: `TOPRAK_HAM_KURU`, `TOPRAK_HAM_ISLAK`, `LDR_TERS`, LED ortak anot/katot, buzzer aktif/pasif, LCD adresi
 - Toprak sensörü GPIO26'dan besleniyor ve okumadan önce ~200 ms bekleniyor mu kontrol et; yoksa ekle
+- MLX90614'ü koddan çıkar (arızalı, 1 Aralık): kütüphane, okuma ve LCD'deki satırı. Kart `yaprak_sicaklik` ve `delta_t` göndermez; ThingSpeak field5 ve field6 boş kalır (alan sırası değişmez)
+- `vpd_kpa` hava sıcaklığı ve hava neminden hesaplanmalı; yaprak sıcaklığı kullanılıyorsa hava sıcaklığına çevir
 - `data/kalibrasyon.md`: değerler ve nasıl ölçüldükleri
 
 **Bitti sayılır**
@@ -297,6 +300,10 @@ Bu dosya Claude Code içindir. Kod PR'larının sırasını kişi kişi tanımla
 ## Sıraya alınmamış işler
 
 - SULAMA kararını canlı göstermek: laptopta son fotoğrafı periyodik işleyip sonucu bir tabloya yazan betik. Vakit kalırsa, kullanıcı isteyince.
+
+## Alınan kararlar
+
+- 1 Aralık: MLX90614 arızalı çıktı. Yaprak sıcaklığı ve ΔT projeden çıkarıldı; modelde, web'de ve sunumda yok. Şemada sütunlar boş kalır.
 
 ## Bekleyen kararlar
 
