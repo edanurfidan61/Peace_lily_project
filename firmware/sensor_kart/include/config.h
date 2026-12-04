@@ -64,6 +64,11 @@
 #define HEDEF_SUPABASE   0   // Tolga tabloyu açınca 1 yap
 #define HEDEF_BLYNK      0   // 2. hafta
 
+// ---------- Yerel sayfa ----------
+// 1: aynı ağdaki telefon/bilgisayar kartın IP'sinden (ya da http://YEREL_AD.local) son ölçümü görür.
+#define YEREL_SAYFA 1
+#define YEREL_AD    "baris-cicegi"
+
 // ---------- Saat ----------
 #define NTP_SUNUCU  "pool.ntp.org"
 #define SAAT_DILIMI "<+03>-3"   // İstanbul, UTC+3

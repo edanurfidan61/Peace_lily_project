@@ -3,6 +3,7 @@
 // MLX90614 (yaprak sıcaklığı) arızalı çıktığı için 1 Aralık'ta çıkarıldı.
 // Gösterir (buluttan bağımsız): 16x2 I2C LCD, RGB LED, buzzer.
 // Gönderir: ThingSpeak, Supabase, Blynk (config.h'den açılıp kapatılır).
+// Yerel sayfa (YEREL_SAYFA): aynı ağda http://<kart IP>/ son ölçümü gösterir, /veri JSON verir.
 //
 // İki zamanlayıcı var:
 //   yerel  (YEREL_ARALIK_SN): ölç, durumu belirle, LCD/LED/buzzer, sulama algıla. İnternet gerekmez.
@@ -13,6 +14,8 @@
 #include <WiFiMulti.h>
 #include <WiFiClientSecure.h>
 #include <HTTPClient.h>
+#include <WebServer.h>
+#include <ESPmDNS.h>
 #include <Wire.h>
 #include <DHT.h>
 #include <LiquidCrystal_I2C.h>
@@ -52,8 +55,12 @@ DHT dht(PIN_DHT, DHT22);
 LiquidCrystal_I2C lcd(LCD_ADRES, 16, 2);
 bool lcdVar = false;
 WiFiMulti wifiMulti;
+WebServer sunucu(80);
+bool mdnsBasladi = false;
 
 Olcum son;                       // en son yerel ölçüm
+char sonOlcumZamani[20] = "-";   // son yerel ölçümün saati (yerel sayfa için)
+int sonThingspeakKod = 0, sonSupabaseKod = 0;
 float nemTampon[EGIM_PENCERE_OLCUM];
 int tamponSayi = 0, tamponIndeks = 0;
 float sonEgim = NAN;
@@ -233,6 +240,14 @@ bool wifiHazir() {
   if (wifiMulti.run(2000) == WL_CONNECTED) {
     Serial.printf("WiFi baglandi: %s  IP: %s\n", WiFi.SSID().c_str(), WiFi.localIP().toString().c_str());
     configTzTime(SAAT_DILIMI, NTP_SUNUCU);
+#if YEREL_SAYFA
+    if (!mdnsBasladi && MDNS.begin(YEREL_AD)) {
+      MDNS.addService("http", "tcp", 80);
+      mdnsBasladi = true;
+    }
+    Serial.printf("Yerel sayfa: http://%s/  (ya da http://%s.local/)\n",
+                  WiFi.localIP().toString().c_str(), YEREL_AD);
+#endif
     return true;
   }
   Serial.println("WiFi yok, yerel calismaya devam.");
@@ -269,6 +284,7 @@ void thingspeakGonder(const Olcum &o) {
   if (!isnan(o.vpdKpa)) g += "&field7=" + sayi(o.vpdKpa, 3);
   g += "&field8=" + String((int)o.durum);
   int kod = httpsIstek("POST", "https://api.thingspeak.com/update", g, "application/x-www-form-urlencoded");
+  sonThingspeakKod = kod;
   Serial.printf("ThingSpeak: %d\n", kod);
 }
 
@@ -291,6 +307,7 @@ void supabaseGonder(const Olcum &o) {
   int kod = httpsIstek("POST", String(SUPABASE_URL) + "/rest/v1/olcumler", j, "application/json",
                        "apikey", SUPABASE_ANON_ANAHTAR,
                        "Authorization", String("Bearer ") + SUPABASE_ANON_ANAHTAR);
+  sonSupabaseKod = kod;
   Serial.printf("Supabase: %d\n", kod);
 }
 
@@ -317,11 +334,85 @@ void bulutaGonder(Olcum o) {
   if (HEDEF_BLYNK) blynkGonder(o);
 }
 
+// ================= Yerel sayfa =================
+// Sadece okuma: ayar değiştirmez, karta komut vermez. Bulut olmadan da (aynı ağda) çalışır.
+static const char YEREL_HTML[] PROGMEM = R"HTML(<!doctype html><html lang="tr"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Barış Çiçeği</title>
+<style>
+body{font-family:system-ui,sans-serif;margin:0;padding:16px;background:#f4f6f3;color:#1d2a1f}
+h1{font-size:20px;margin:0 0 12px}
+#durum{border-radius:12px;padding:16px;color:#fff;font-size:22px;font-weight:600;margin-bottom:12px}
+.d0{background:#2e7d32}.d1{background:#c49000}.d2{background:#c62828}.dx{background:#777}
+.izgara{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.k{background:#fff;border-radius:10px;padding:10px}.k b{display:block;font-size:22px}
+.k span{font-size:13px;color:#566}
+small{display:block;margin-top:12px;color:#667;line-height:1.5}
+</style></head><body>
+<h1>Barış Çiçeği</h1>
+<div id="durum" class="dx">yükleniyor…</div>
+<div class="izgara">
+<div class="k"><span>Toprak nemi</span><b id="toprak">-</b></div>
+<div class="k"><span>Hava</span><b id="hava">-</b></div>
+<div class="k"><span>Hava nemi</span><b id="nem">-</b></div>
+<div class="k"><span>Işık</span><b id="isik">-</b></div>
+<div class="k"><span>VPD</span><b id="vpd">-</b></div>
+<div class="k"><span>Nem eğimi</span><b id="egim">-</b></div>
+</div>
+<small id="alt"></small>
+<script>
+const AD=["NORMAL","YAKINDA SULA","SULA"];
+const f=(v,b,s)=>v===null?"-":v.toFixed(b)+s;
+async function yenile(){
+ try{
+  const d=await (await fetch("/veri",{cache:"no-store"})).json();
+  const e=document.getElementById("durum");
+  e.className="d"+d.durum;
+  e.textContent=AD[d.durum]+(d.sula_esigine_saat!==null&&d.durum<2?" · SULA eşiğine ~"+d.sula_esigine_saat.toFixed(0)+" sa":"");
+  toprak.textContent=f(d.toprak_yuzde,0," %");
+  hava.textContent=f(d.hava_sicaklik,1," °C");
+  nem.textContent=f(d.hava_nem,0," %");
+  isik.textContent=f(d.isik_yuzde,0," %");
+  vpd.textContent=f(d.vpd_kpa,2," kPa");
+  egim.textContent=f(d.nem_egimi,2," %/sa");
+  alt.innerHTML="Son ölçüm: "+d.zaman+"<br>WiFi: "+d.wifi+" ("+d.rssi+" dBm)<br>ThingSpeak: "+d.thingspeak+" · Supabase: "+d.supabase+"<br>Açık kalma: "+Math.floor(d.calisma_sn/60)+" dk"+(d.demo?" · DEMO":"");
+ }catch(x){document.getElementById("durum").className="dx";durum.textContent="Karta ulaşılamıyor";}
+}
+yenile();setInterval(yenile,10000);
+</script></body></html>)HTML";
+
+void yerelSayfa() { sunucu.send_P(200, "text/html; charset=utf-8", YEREL_HTML); }
+
+void yerelVeri() {
+  String j = "{";
+  j += "\"zaman\":\"" + String(sonOlcumZamani) + "\"";
+  j += ",\"toprak_ham\":" + String(son.toprakHam);
+  j += ",\"toprak_yuzde\":" + sayi(son.toprakYuzde, 1);
+  j += ",\"hava_sicaklik\":" + sayi(son.havaSicaklik);
+  j += ",\"hava_nem\":" + sayi(son.havaNem, 1);
+  j += ",\"isik_ham\":" + String(son.isikHam);
+  j += ",\"isik_yuzde\":" + sayi(son.isikYuzde, 1);
+  j += ",\"vpd_kpa\":" + sayi(son.vpdKpa, 3);
+  j += ",\"nem_egimi\":" + sayi(son.nemEgimi, 3);
+  j += ",\"sula_esigine_saat\":" + sayi(son.sulaEsigineSaat, 1);
+  j += ",\"durum\":" + String((int)son.durum);
+  j += ",\"wifi\":\"" + WiFi.SSID() + "\"";
+  j += ",\"rssi\":" + String(WiFi.RSSI());
+  j += ",\"thingspeak\":" + String(sonThingspeakKod);
+  j += ",\"supabase\":" + String(sonSupabaseKod);
+  j += ",\"calisma_sn\":" + String(millis() / 1000);
+  j += ",\"demo\":" + String(DEMO_MODU ? "true" : "false");
+  j += "}";
+  sunucu.sendHeader("Cache-Control", "no-store");
+  sunucu.send(200, "application/json", j);
+}
+
 // ================= Yazdırma =================
 void yazdir(const Olcum &o) {
   struct tm t;
   char zaman[20] = "saat yok";
   if (getLocalTime(&t, 10)) strftime(zaman, sizeof(zaman), "%d.%m %H:%M:%S", &t);
+  strncpy(sonOlcumZamani, zaman, sizeof(sonOlcumZamani) - 1);
   Serial.printf("[%s] toprak ham=%d (%%%.1f)  hava=%.1fC %%%.0f  isik ham=%d (%%%.0f)  VPD=%.2f  egim=%.2f%%/sa  -> %s\n",
                 zaman, o.toprakHam, o.toprakYuzde, o.havaSicaklik, o.havaNem, o.isikHam, o.isikYuzde,
                 o.vpdKpa, o.nemEgimi, DURUM_ADI[o.durum]);
@@ -418,6 +509,11 @@ void setup() {
   WiFi.mode(WIFI_STA);
   wifiMulti.addAP(WIFI1_AD, WIFI1_SIFRE);
   wifiMulti.addAP(WIFI2_AD, WIFI2_SIFRE);
+#if YEREL_SAYFA
+  sunucu.on("/", yerelSayfa);
+  sunucu.on("/veri", yerelVeri);
+  sunucu.begin();
+#endif
   wifiHazir();
 #endif
 }
@@ -447,6 +543,9 @@ void loop() {
     lcdGuncelle();
   }
   ledGuncelle();
+#if YEREL_SAYFA
+  sunucu.handleClient();
+#endif
   delay(20);
 #endif
 }
