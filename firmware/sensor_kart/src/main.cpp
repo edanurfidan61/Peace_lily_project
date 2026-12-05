@@ -8,10 +8,14 @@
 // İki zamanlayıcı var:
 //   yerel  (YEREL_ARALIK_SN): ölç, durumu belirle, LCD/LED/buzzer, sulama algıla. İnternet gerekmez.
 //   bulut  (BULUT_ARALIGI_SN): eğim tamponuna ekle, buluta gönder (WiFi varsa).
+// Ağ dayanıklılığı: modem uykusu kapalı, WIFI_CANLI_TUT_SN'de bir ağ geçidine küçük UDP paketi
+// (kopuksa yeniden bağlanma denemesi). ThingSpeak'e art arda GONDERIM_HATA_LIMITI kez ulaşılamazsa
+// WiFi yeniden başlatılır, o da olmazsa kart yeniden başlar (açılıştan YENIDEN_BASLAMA_MIN_DK sonra).
 
 #include <Arduino.h>
 #include <WiFi.h>
 #include <WiFiMulti.h>
+#include <WiFiUdp.h>
 #include <WiFiClientSecure.h>
 #include <HTTPClient.h>
 #include <WebServer.h>
@@ -21,6 +25,7 @@
 #include <LiquidCrystal_I2C.h>
 #include <math.h>
 #include <time.h>
+#include <esp_system.h>
 
 #include "config.h"
 #if __has_include("secrets.h")
@@ -55,6 +60,9 @@ DHT dht(PIN_DHT, DHT22);
 LiquidCrystal_I2C lcd(LCD_ADRES, 16, 2);
 bool lcdVar = false;
 WiFiMulti wifiMulti;
+WiFiUDP udp;
+int ardisikHata = 0;             // art arda başarısız gönderim (sadece WiFi yok ya da HTTP kodu < 0)
+unsigned long sonCanliTut = 0;
 WebServer sunucu(80);
 bool mdnsBasladi = false;
 
@@ -232,12 +240,12 @@ void lcdGuncelle() {
 // ================= Ağ =================
 String sayi(float v, int basamak = 2) { return isnan(v) ? String("null") : String(v, basamak); }
 
-// Bloklamayan bağlantı: en fazla 30 sn'de bir, 2 sn deneme. İnternet yoksa yerel işler sürer.
-bool wifiHazir() {
+// Bloklamayan bağlantı: en fazla 30 sn'de bir, kısa deneme. İnternet yoksa yerel işler sürer.
+bool wifiHazir(uint32_t zamanAsimiMs = 2000) {
   if (WiFi.status() == WL_CONNECTED) return true;
   if (sonWifiDeneme && millis() - sonWifiDeneme < 30000) return false;
   sonWifiDeneme = millis();
-  if (wifiMulti.run(2000) == WL_CONNECTED) {
+  if (wifiMulti.run(zamanAsimiMs) == WL_CONNECTED) {
     Serial.printf("WiFi baglandi: %s  IP: %s\n", WiFi.SSID().c_str(), WiFi.localIP().toString().c_str());
     configTzTime(SAAT_DILIMI, NTP_SUNUCU);
 #if YEREL_SAYFA
@@ -252,6 +260,39 @@ bool wifiHazir() {
   }
   Serial.println("WiFi yok, yerel calismaya devam.");
   return false;
+}
+
+// Kopma sebebi: 2/4 etkin nokta hareketsizlikten attı, 8 kart kendisi bıraktı,
+// 200/201 etkin nokta görünmüyor (sorun bilgisayarda).
+void wifiOlay(WiFiEvent_t olay, WiFiEventInfo_t bilgi) {
+  if (olay == ARDUINO_EVENT_WIFI_STA_DISCONNECTED)
+    Serial.printf("WiFi koptu, sebep=%d\n", bilgi.wifi_sta_disconnected.reason);
+  else if (olay == ARDUINO_EVENT_WIFI_STA_GOT_IP)
+    Serial.printf("WiFi IP aldi: %s\n", WiFi.localIP().toString().c_str());
+}
+
+void wifiAyarla() {
+  WiFi.mode(WIFI_STA);
+  WiFi.setSleep(false);         // modem uykusu kapalı: etkin nokta kartı sessiz sanıp atmasın
+  WiFi.setAutoReconnect(true);
+}
+
+// Bağlıysa ağ geçidine 2 baytlık UDP paketi (9: discard portu, cevap beklenmez); kopuksa yeniden dene.
+void canliTut() {
+  if (WiFi.status() != WL_CONNECTED) { wifiHazir(); return; }
+  udp.beginPacket(WiFi.gatewayIP(), 9);
+  udp.write((const uint8_t *)"bc", 2);
+  udp.endPacket();
+}
+
+void durumSatiri(int tsKod) {
+  if (WiFi.status() == WL_CONNECTED)
+    Serial.printf("WiFi: bagli '%s' rssi=%d IP=%s", WiFi.SSID().c_str(), WiFi.RSSI(),
+                  WiFi.localIP().toString().c_str());
+  else
+    Serial.print("WiFi: yok");
+  Serial.printf(" | ThingSpeak: %d | ardisik hata: %d | bellek: %u KB (en buyuk blok %u KB)\n", tsKod,
+                ardisikHata, ESP.getFreeHeap() / 1024, ESP.getMaxAllocHeap() / 1024);
 }
 
 // Not: setInsecure() sertifika doğrulamasını atlar. Ders projesi için yeterli;
@@ -274,8 +315,9 @@ int httpsIstek(const String &yontem, const String &url, const String &govde, con
 }
 
 // Alan sırası: 1 toprak, 2 hava sıcaklığı, 3 hava nemi, 4 ışık, 5 ve 6 boş (eskiden MLX), 7 VPD, 8 durum.
-void thingspeakGonder(const Olcum &o) {
-  if (strlen(THINGSPEAK_YAZMA_ANAHTARI) == 0) { Serial.println("ThingSpeak: anahtar yok, atlandi"); return; }
+// HTTP kodunu döndürür; < 0 bağlantı/zaman aşımı hatası, 0 gönderilmedi (anahtar yok).
+int thingspeakGonder(const Olcum &o) {
+  if (strlen(THINGSPEAK_YAZMA_ANAHTARI) == 0) { Serial.println("ThingSpeak: anahtar yok, atlandi"); return 0; }
   String g = "api_key=" + String(THINGSPEAK_YAZMA_ANAHTARI);
   if (!isnan(o.toprakYuzde)) g += "&field1=" + sayi(o.toprakYuzde, 1);
   if (!isnan(o.havaSicaklik)) g += "&field2=" + sayi(o.havaSicaklik);
@@ -285,7 +327,7 @@ void thingspeakGonder(const Olcum &o) {
   g += "&field8=" + String((int)o.durum);
   int kod = httpsIstek("POST", "https://api.thingspeak.com/update", g, "application/x-www-form-urlencoded");
   sonThingspeakKod = kod;
-  Serial.printf("ThingSpeak: %d\n", kod);
+  return kod;
 }
 
 // yaprak_sicaklik ve delta_t gönderilmez; şemada boş (null) kalır.
@@ -326,12 +368,46 @@ void blynkGonder(const Olcum &o) {
   Serial.printf("Blynk: %d\n", httpsIstek("GET", u, "", nullptr));
 }
 
+// Başarısız sayılan: WiFi yok ya da ThingSpeak'e ulaşılamadı (kod < 0). 4xx/5xx sayılmaz, ağ çalışıyordur.
+void gonderimSonucu(bool gitti, const Olcum &o) {
+  if (gitti) {
+    if (ardisikHata) Serial.println("Gonderim duzeldi.");
+    ardisikHata = 0;
+    return;
+  }
+  ardisikHata++;
+  if (ardisikHata < GONDERIM_HATA_LIMITI) return;
+
+  Serial.printf("Gonderim %d kez basarisiz -> WiFi yeniden baslatiliyor\n", ardisikHata);
+  WiFi.disconnect(true);
+  delay(1000);
+  wifiAyarla();
+  sonWifiDeneme = 0;
+  if (wifiHazir(15000)) {
+    int kod = HEDEF_THINGSPEAK ? thingspeakGonder(o) : 0;
+    durumSatiri(kod);
+    if (kod >= 0) { Serial.println("WiFi yeniden baslatma ise yaradi."); ardisikHata = 0; return; }
+  }
+  if (millis() >= YENIDEN_BASLAMA_MIN_DK * 60000UL) {
+    Serial.println("Olmadi -> kart yeniden basliyor (ESP.restart)");
+    delay(200);
+    ESP.restart();
+  }
+  Serial.printf("Kart %d dk once acildi, ESP.restart ertelendi.\n", YENIDEN_BASLAMA_MIN_DK);
+}
+
 void bulutaGonder(Olcum o) {
-  if (!wifiHazir()) return;
+  if (!wifiHazir()) {
+    durumSatiri(0);
+    gonderimSonucu(false, o);
+    return;
+  }
   o.rssi = WiFi.RSSI();
-  if (HEDEF_THINGSPEAK) thingspeakGonder(o);
+  int tsKod = HEDEF_THINGSPEAK ? thingspeakGonder(o) : 0;
   if (HEDEF_SUPABASE) supabaseGonder(o);
   if (HEDEF_BLYNK) blynkGonder(o);
+  durumSatiri(tsKod);
+  gonderimSonucu(tsKod >= 0, o);
 }
 
 // ================= Yerel sayfa =================
@@ -467,10 +543,25 @@ void yerelTur() {
 }
 
 // ================= Ana akış =================
+const char *acilisSebebi(esp_reset_reason_t r) {
+  switch (r) {
+    case ESP_RST_POWERON:  return "guc/EN dugmesi";
+    case ESP_RST_SW:       return "yazilim (ESP.restart)";
+    case ESP_RST_PANIC:    return "cokme (panic)";
+    case ESP_RST_INT_WDT:
+    case ESP_RST_TASK_WDT:
+    case ESP_RST_WDT:      return "watchdog";
+    case ESP_RST_BROWNOUT: return "brownout (besleme dustu)";
+    default:               return "diger";
+  }
+}
+
 void setup() {
   Serial.begin(115200);
   delay(500);
+  esp_reset_reason_t sebep = esp_reset_reason();
   Serial.println("\nBaris Cicegi sensor karti basliyor");
+  Serial.printf("Acilis sebebi: %s (%d)\n", acilisSebebi(sebep), (int)sebep);
 
   pinMode(PIN_TOPRAK_VCC, OUTPUT);
   digitalWrite(PIN_TOPRAK_VCC, LOW);
@@ -501,12 +592,16 @@ void setup() {
   }
 #endif
 
-  // Açılış testi: LED renkleri ve kısa bip, sunumda her şeyin çalıştığını gösterir
-  ledYak(1, 0, 0); delay(250); ledYak(0, 1, 0); delay(250); ledYak(0, 0, 1); delay(250); ledYak(0, 0, 0);
-  if (BUZZER_VAR) bip(1500, 80);
+  // Açılış testi: LED renkleri ve kısa bip, sunumda her şeyin çalıştığını gösterir.
+  // Kart ağ sorunu yüzünden kendini yeniden başlattıysa atlanır (gece ötmesin).
+  if (sebep != ESP_RST_SW) {
+    ledYak(1, 0, 0); delay(250); ledYak(0, 1, 0); delay(250); ledYak(0, 0, 1); delay(250); ledYak(0, 0, 0);
+    if (BUZZER_VAR) bip(1500, 80);
+  }
 
 #if !TEST_MODU
-  WiFi.mode(WIFI_STA);
+  WiFi.onEvent(wifiOlay);
+  wifiAyarla();
   wifiMulti.addAP(WIFI1_AD, WIFI1_SIFRE);
   wifiMulti.addAP(WIFI2_AD, WIFI2_SIFRE);
 #if YEREL_SAYFA
@@ -536,6 +631,10 @@ void loop() {
     sonEgim = nemEgimiHesapla();
     son.nemEgimi = sonEgim;
     bulutaGonder(son);
+  }
+  if (millis() - sonCanliTut >= WIFI_CANLI_TUT_SN * 1000UL) {
+    sonCanliTut = millis();
+    canliTut();
   }
   static unsigned long sonEkran = 0;
   if (millis() - sonEkran >= 250) {

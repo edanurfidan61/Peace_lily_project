@@ -64,6 +64,11 @@
 #define HEDEF_SUPABASE   0   // Tolga tabloyu açınca 1 yap
 #define HEDEF_BLYNK      0   // 2. hafta
 
+// ---------- Ağ dayanıklılığı (5 Aralık: etkin nokta kartı birkaç saat sonra düşürüyordu) ----------
+#define WIFI_CANLI_TUT_SN       45   // ağ geçidine küçük UDP paketi; bağlı değilse yeniden bağlanma denemesi
+#define GONDERIM_HATA_LIMITI     3   // art arda bu kadar başarısız gönderimde WiFi yeniden başlar
+#define YENIDEN_BASLAMA_MIN_DK  60   // kart açıldıktan sonra bu süre dolmadan ESP.restart yapılmaz
+
 // ---------- Yerel sayfa ----------
 // 1: aynı ağdaki telefon/bilgisayar kartın IP'sinden (ya da http://YEREL_AD.local) son ölçümü görür.
 #define YEREL_SAYFA 1
