@@ -1,7 +1,10 @@
 // Barış Çiçeği - kamera kartı (AI Thinker ESP32-CAM)
 //
-// Şimdilik: kamera başlatma, telefondan canlı önizleme ve WiFi dayanıklılığı.
-// NTP, gündüz/gece modu, flaşlı çekim ve Supabase'e yükleme E2'de eklenecek.
+// Telefondan canlı önizleme, WiFi dayanıklılığı ve SD karta zamanlı çekim.
+// Saat NTP'den (İstanbul); saat yokken çekim yapılmaz. Gündüz/gece saate göre seçilir
+// (Supabase isik_yuzde ile seçim ve yükleme E2'de). Çekimler saate hizalıdır (gündüz :00 :10 ..).
+// Gece: flaş PWM, pozlama/kazanç/beyaz dengesi elle; çekimden sonra otomatiğe dönülür.
+// SD 1-bit modda (GPIO 2, 14, 15), GPIO4 flaşa kalır. SD yoksa seri ekrana yazılır, yayın sürer.
 //
 // Sayfalar:
 //   /            canlı önizleme (sürekli /capture yeniler)
@@ -20,6 +23,9 @@
 #include <WiFiUdp.h>
 #include <WebServer.h>
 #include <esp_system.h>
+#include <time.h>
+#include "FS.h"
+#include "SD_MMC.h"
 #include "esp_camera.h"
 
 #include "config.h"
@@ -44,11 +50,15 @@
 #define PCLK_GPIO_NUM   22
 
 #define DURUM_SATIRI_SN 30   // seri ekrana WiFi durum satırı aralığı
+#define FLAS_KANAL       4   // LEDC kanal 4 (zamanlayıcı 2); kamera saati kanal 0 / zamanlayıcı 0'da
 
 WiFiMulti wifiMulti;
 WiFiUDP udp;
 WebServer sunucu(80);
-int aeSeviye = 0;
+int aeSeviye = GUNDUZ_AE_SEVIYE;
+bool sdVar = false;
+bool saatYazildi = false;
+long sonSlot = -1;               // son çekimin zaman dilimi (epoch / aralık)
 int kopukSayac = 0;              // art arda bağlantısız geçen canlı tutma kontrolü
 unsigned long sonCanliTut = 0;
 unsigned long sonDurum = 0;
@@ -126,6 +136,98 @@ void kareGonder() {
   sunucu.send(200, "image/jpeg", "");
   sunucu.client().write(fb->buf, fb->len);
   esp_camera_fb_return(fb);
+}
+
+// ================= SD ve zamanlı çekim =================
+bool sdBaslat() {
+  if (!SD_MMC.begin("/sdcard", true)) {   // true: 1-bit mod
+    Serial.println("SD yok ya da baslatilamadi, kayit atlanacak (yayin surer)");
+    return false;
+  }
+  if (SD_MMC.cardType() == CARD_NONE) {
+    Serial.println("SD takili degil, kayit atlanacak (yayin surer)");
+    SD_MMC.end();
+    return false;
+  }
+  Serial.printf("SD tamam: %llu MB, bos %llu MB\n", SD_MMC.cardSize() / (1024 * 1024),
+                (SD_MMC.totalBytes() - SD_MMC.usedBytes()) / (1024 * 1024));
+  return true;
+}
+
+void flasYak(int yuzde) { ledcWrite(FLAS_KANAL, (255 * yuzde) / 100); }
+
+bool saatHazir(struct tm &t) {
+  time_t simdi = time(nullptr);
+  localtime_r(&simdi, &t);
+  return t.tm_year + 1900 >= 2026;
+}
+
+// Kareyi çekip SD'ye yazar. Gece: flaş + elle pozlama/kazanç/beyaz dengesi, sonra otomatiğe dönüş.
+void fotoCek(const struct tm &t, bool gece) {
+  char ad[48];
+  strftime(ad, sizeof(ad), "/%Y-%m-%d_%H-%M", &t);
+  if (gece) strcat(ad, "_gece");
+  strcat(ad, ".jpg");
+
+  sensor_t *s = esp_camera_sensor_get();
+  if (gece) {
+    s->set_exposure_ctrl(s, 0);
+    s->set_aec_value(s, GECE_POZLAMA);
+    s->set_gain_ctrl(s, 0);
+    s->set_agc_gain(s, GECE_KAZANC);
+    s->set_whitebal(s, 1);
+    s->set_wb_mode(s, GECE_WB_MODU);
+    flasYak(FLAS_GUCU_YUZDE);
+    delay(FLAS_ON_SURE_MS);
+  }
+  // Ayarlar otursun diye eski kareler atılır (gece 2, gündüz 1)
+  for (int i = 0; i < (gece ? 2 : 1); i++) {
+    camera_fb_t *at = esp_camera_fb_get();
+    if (at) esp_camera_fb_return(at);
+  }
+  camera_fb_t *fb = esp_camera_fb_get();
+  if (gece) {
+    flasYak(0);
+    s->set_wb_mode(s, 0);
+    s->set_exposure_ctrl(s, 1);
+    s->set_gain_ctrl(s, 1);
+    s->set_ae_level(s, aeSeviye);
+  }
+  if (!fb) { Serial.printf("Foto: kare alinamadi (%s)\n", ad); return; }
+
+  if (!sdVar) sdVar = sdBaslat();   // SD sonradan takılmış olabilir
+  if (!sdVar) {
+    Serial.printf("Foto: SD yok, %s kaydedilmedi\n", ad);
+    esp_camera_fb_return(fb);
+    return;
+  }
+  File f = SD_MMC.open(ad, FILE_WRITE);
+  size_t yazilan = f ? f.write(fb->buf, fb->len) : 0;
+  if (f) f.close();
+  if (yazilan == fb->len) {
+    Serial.printf("Foto: %s %u bayt (%s)\n", ad, (unsigned)fb->len, gece ? "gece" : "gunduz");
+  } else {
+    Serial.printf("Foto: SD'ye yazilamadi, %s (%u/%u bayt)\n", ad, (unsigned)yazilan, (unsigned)fb->len);
+    SD_MMC.end();
+    sdVar = false;   // bir sonraki çekimde yeniden denenir
+  }
+  esp_camera_fb_return(fb);
+}
+
+void zamanliCekim() {
+  struct tm t;
+  if (!saatHazir(t)) return;
+  if (!saatYazildi) {
+    saatYazildi = true;
+    Serial.printf("Saat alindi: %04d-%02d-%02d %02d:%02d:%02d\n", t.tm_year + 1900, t.tm_mon + 1, t.tm_mday,
+                  t.tm_hour, t.tm_min, t.tm_sec);
+  }
+  bool gece = !(t.tm_hour >= GUNDUZ_BASLA_SAAT && t.tm_hour < GUNDUZ_BITIS_SAAT);
+  long aralikSn = (gece ? GECE_CEKIM_DK : GUNDUZ_CEKIM_DK) * 60L;
+  long slot = (long)(time(nullptr) / aralikSn);
+  if (slot == sonSlot) return;
+  sonSlot = slot;
+  fotoCek(t, gece);
 }
 
 // ================= Ağ =================
@@ -234,8 +336,15 @@ void setup() {
     ESP.restart();
   }
 
+  sdVar = sdBaslat();
+  // SD başlatıldıktan sonra GPIO4'ü flaş PWM'ine bağla (1-bit modda SD kullanmaz)
+  ledcSetup(FLAS_KANAL, 5000, 8);
+  ledcAttachPin(FLAS_PIN, FLAS_KANAL);
+  flasYak(0);
+
   WiFi.onEvent(wifiOlay);
   wifiAyarla();
+  configTzTime(SAAT_DILIMI, NTP_SUNUCU1, NTP_SUNUCU2);
   if (strlen(WIFI1_AD) > 0) wifiMulti.addAP(WIFI1_AD, WIFI1_SIFRE);
   if (strlen(WIFI2_AD) > 0) wifiMulti.addAP(WIFI2_AD, WIFI2_SIFRE);
   Serial.println("WiFi baglaniyor...");
@@ -260,6 +369,7 @@ void setup() {
 
 void loop() {
   sunucu.handleClient();
+  zamanliCekim();
   if (millis() - sonCanliTut >= WIFI_CANLI_TUT_SN * 1000UL) {
     sonCanliTut = millis();
     canliTut();
