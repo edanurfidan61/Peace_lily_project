@@ -11,6 +11,8 @@
 // Sayfalar:
 //   /            canlı önizleme (sürekli /capture yeniler)
 //   /capture     tam çözünürlük JPEG (taze kare)
+//   /test_gece   gece ayarlarıyla (flaş, elle pozlama) hemen bir kare; SD'ye ve Supabase'e kaydedilmez
+//   /test_gunduz gündüz ayarlarıyla hemen bir kare; kaydedilmez
 //   /ayar?ae=N   otomatik pozlama seviyesi, -2..2
 //   /durum       mevcut ayarlar (metin)
 //
@@ -107,11 +109,13 @@ img{width:100%;height:auto;border:1px solid #444}button{font-size:18px;margin:4p
 </head><body>
 <div><button onclick="canli=!canli;if(canli)yenile()">Canli ac/kapa</button>
 AE: <button onclick="ae(-2)">-2</button><button onclick="ae(-1)">-1</button><button onclick="ae(0)">0</button><button onclick="ae(1)">+1</button><button onclick="ae(2)">+2</button>
+<button onclick="test('gece')">Test gece</button><button onclick="test('gunduz')">Test gunduz</button>
 <span id="d"></span></div>
 <img id="g">
 <script>
 var canli=true;
 function yenile(){var i=document.getElementById('g');i.onload=i.onerror=function(){if(canli)setTimeout(yenile,300)};i.src='/capture?t='+Date.now();}
+function test(m){canli=false;var i=document.getElementById('g');i.onload=i.onerror=null;i.src='/test_'+m+'?t='+Date.now();}
 function ae(n){fetch('/ayar?ae='+n).then(r=>r.text()).then(t=>document.getElementById('d').textContent=t);}
 fetch('/durum').then(r=>r.text()).then(t=>document.getElementById('d').textContent=t);
 yenile();
@@ -157,6 +161,19 @@ bool kameraBaslat() {
   return true;
 }
 
+// Kareyi tarayıcıya gönderir (parça parça, watchdog beslenerek) ve bırakır.
+void jpegGonder(camera_fb_t *fb) {
+  sunucu.sendHeader("Cache-Control", "no-store");
+  sunucu.setContentLength(fb->len);
+  sunucu.send(200, "image/jpeg", "");
+  WiFiClient istemci = sunucu.client();
+  for (size_t i = 0; i < fb->len && istemci.connected(); i += 4096) {
+    esp_task_wdt_reset();
+    istemci.write(fb->buf + i, min((size_t)4096, fb->len - i));
+  }
+  esp_camera_fb_return(fb);
+}
+
 void kareGonder() {
   esp_task_wdt_reset();
   // Bekleyen eski kareyi at, taze kare al
@@ -167,11 +184,7 @@ void kareGonder() {
     sunucu.send(500, "text/plain", "kare alinamadi");
     return;
   }
-  sunucu.sendHeader("Cache-Control", "no-store");
-  sunucu.setContentLength(fb->len);
-  sunucu.send(200, "image/jpeg", "");
-  sunucu.client().write(fb->buf, fb->len);
-  esp_camera_fb_return(fb);
+  jpegGonder(fb);
 }
 
 // ================= SD ve zamanlı çekim =================
@@ -360,6 +373,18 @@ void supabaseyeGonder(const struct tm &t, const char *ad, camera_fb_t *fb, bool 
   }
   int satir = fotografSatiri(yol, fb->len, gece);
   Serial.printf("Supabase: %s depo %d, satir %d (%lu ms)\n", yol.c_str(), depo, satir, millis() - bas);
+}
+
+// /test_gece ve /test_gunduz: o moddaki ayarlarla (gece: flaş, elle pozlama) hemen bir kare çekip
+// tarayıcıda gösterir. SD'ye ve Supabase'e kaydetmez. Pozlama ve kadraj ayarı için.
+void testKaresi(bool gece) {
+  camera_fb_t *fb = kareCek(gece);
+  if (!fb) {
+    sunucu.send(500, "text/plain", "kare alinamadi");
+    return;
+  }
+  Serial.printf("Test karesi (%s): %u bayt, kaydedilmedi\n", gece ? "gece" : "gunduz", (unsigned)fb->len);
+  jpegGonder(fb);
 }
 
 // Zamanlı çekim: kareyi çekip SD'ye yazar, sonra Supabase'e yükler.
@@ -779,6 +804,8 @@ void setup() {
 
   sunucu.on("/", []() { sunucu.send_P(200, "text/html", SAYFA); });
   sunucu.on("/capture", kareGonder);
+  sunucu.on("/test_gece", []() { testKaresi(true); });
+  sunucu.on("/test_gunduz", []() { testKaresi(false); });
   sunucu.on("/durum", []() { sunucu.send(200, "text/plain", durumMetni()); });
   sunucu.on("/ayar", []() {
     if (sunucu.hasArg("ae")) {
