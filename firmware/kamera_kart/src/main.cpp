@@ -90,7 +90,6 @@ unsigned long sonWifiYokRaporu = 0;
 uint32_t wifiDenemeNo = 0;
 const char *denenenAg = "";
 int denenenIndeks = 0;
-bool hizliTekrar = false;
 bool girisTekrarYapildi = false;
 unsigned long girisTekrarZamani = 0;
 volatile uint8_t sonKopmaSebebi = 0;     // olay görevinden yazılır
@@ -587,10 +586,39 @@ void wifiDenemeBitti(const char *sonuc, bool sebepYaz = false) {
   wifiAsama = WIFI_BEKLE;
 }
 
+// Kayıtlı bir ağa begin ve sonucu beklemeye geç. rssi 0: taramasız deneme.
+void agaBaglan(int a, int32_t rssi, const char *not_) {
+  denenenIndeks = a;
+  denenenAg = AGLAR[a].ad;
+  if (rssi) Serial.printf("WiFi deneme #%u: '%s' rssi=%d, baglaniyor\n", wifiDenemeNo, denenenAg, rssi);
+  else Serial.printf("WiFi deneme #%u: %s -> taramasiz '%s' deneniyor\n", wifiDenemeNo, not_, denenenAg);
+  sonKopmaSebebi = 0;
+  girisTekrarYapildi = false;
+  girisTekrarZamani = 0;
+  WiFi.begin(AGLAR[a].ad, AGLAR[a].sifre);  // BSSID ve kanal sabitlenmez
+  wifiAsamaBaslangic = millis();
+  wifiAsama = WIFI_BAGLANIYOR;
+}
+
+// Tarama işe yaramadıysa kayıtlı ağlar sırayla taramasız denenir (sürücü ağı kendisi arar).
+// 7 Aralık: kamerada arka plan taraması sürekli düştü, bağlanma hiç denenemedi.
+int siradakiAg = 0;
+void taramasizBaglan(const char *neden) {
+  for (int i = 0; i < AG_SAYISI; i++) {
+    int a = (siradakiAg + i) % AG_SAYISI;
+    if (strlen(AGLAR[a].ad)) {
+      siradakiAg = (a + 1) % AG_SAYISI;
+      agaBaglan(a, 0, neden);
+      return;
+    }
+  }
+  wifiDenemeBitti("kayitli ag yok (secrets.h)");
+}
+
 // Her loop turunda çağrılır, hiçbir adımda beklemez. Sensör kartındaki wifiBakim() ile aynı:
 // disconnect -> WIFI_KESME_BEKLEME_MS -> arka planda tarama -> en güçlü kayıtlı ağa begin -> sonuç
-// WIFI_BAGLANMA_BEKLEME_SN boyunca her turda kontrol. Tarama düşerse sonraki deneme WIFI_TARAMA_TEKRAR_SN sonra.
-// Etkin nokta girişi reddederse (2, 15, 204) aynı denemede 1 sn sonra bir kez daha begin.
+// WIFI_BAGLANMA_BEKLEME_SN boyunca her turda kontrol. Tarama düşer ya da kayıtlı ağ görünmezse kayıtlı
+// ağlar sırayla taramasız denenir. Etkin nokta girişi reddederse (2, 15, 204) aynı denemede 1 sn sonra bir kez daha.
 void wifiBakim() {
   unsigned long simdi = millis();
 
@@ -611,10 +639,8 @@ void wifiBakim() {
 
   switch (wifiAsama) {
     case WIFI_BEKLE: {
-      unsigned long ara = hizliTekrar ? WIFI_TARAMA_TEKRAR_SN * 1000UL : WIFI_DENEME_ARALIK_SN * 1000UL;
-      if (sonWifiDeneme == 0 || simdi - sonWifiDeneme >= ara) {
+      if (sonWifiDeneme == 0 || simdi - sonWifiDeneme >= WIFI_DENEME_ARALIK_SN * 1000UL) {
         sonWifiDeneme = simdi ? simdi : 1;
-        hizliTekrar = false;
         wifiAsamaBaslangic = simdi;
         wifiDenemeNo++;
         denenenAg = "?";
@@ -627,28 +653,21 @@ void wifiBakim() {
     case WIFI_KESILIYOR:
       if (simdi - wifiAsamaBaslangic >= WIFI_KESME_BEKLEME_MS) {
         wifiAsamaBaslangic = simdi;
-        if (WiFi.scanNetworks(true) == WIFI_SCAN_FAILED) {
-          wifiDenemeBitti("tarama baslatilamadi");
-          hizliTekrar = true;
-          sonWifiDeneme = simdi ? simdi : 1;
-        } else {
-          wifiAsama = WIFI_TARAMA;
-        }
+        if (WiFi.scanNetworks(true) == WIFI_SCAN_FAILED) taramasizBaglan("tarama baslatilamadi");
+        else wifiAsama = WIFI_TARAMA;
       }
       break;
 
     case WIFI_TARAMA: {
       int16_t n = WiFi.scanComplete();
       if (n == WIFI_SCAN_RUNNING) {
-        if (simdi - wifiAsamaBaslangic > 10000UL) { WiFi.scanDelete(); wifiDenemeBitti("tarama zaman asimi"); }
+        if (simdi - wifiAsamaBaslangic > 10000UL) { WiFi.scanDelete(); taramasizBaglan("tarama zaman asimi"); }
         break;
       }
       if (n < 0) {
         char m[48];
-        snprintf(m, sizeof(m), "tarama basarisiz, %d sn sonra tekrar", WIFI_TARAMA_TEKRAR_SN);
-        wifiDenemeBitti(m);
-        hizliTekrar = true;
-        sonWifiDeneme = simdi ? simdi : 1;
+        snprintf(m, sizeof(m), "tarama basarisiz (kod %d, %lu ms)", n, simdi - wifiAsamaBaslangic);
+        taramasizBaglan(m);
         break;
       }
       int enIyi = -1;
@@ -665,18 +684,10 @@ void wifiBakim() {
       if (enIyi < 0) {
         char m[48];
         snprintf(m, sizeof(m), "kayitli ag gorunmuyor (%d ag tarandi)", n);
-        wifiDenemeBitti(m);
+        taramasizBaglan(m);   // tarama zayıf ağı kaçırmış olabilir
         break;
       }
-      denenenIndeks = enIyi;
-      denenenAg = AGLAR[enIyi].ad;
-      Serial.printf("WiFi deneme #%u: '%s' rssi=%d, baglaniyor\n", wifiDenemeNo, denenenAg, enIyiRssi);
-      sonKopmaSebebi = 0;
-      girisTekrarYapildi = false;
-      girisTekrarZamani = 0;
-      WiFi.begin(AGLAR[enIyi].ad, AGLAR[enIyi].sifre);  // BSSID ve kanal sabitlenmez
-      wifiAsamaBaslangic = simdi;
-      wifiAsama = WIFI_BAGLANIYOR;
+      agaBaglan(enIyi, enIyiRssi, "");
       break;
     }
 
