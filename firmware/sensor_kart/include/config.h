@@ -70,6 +70,8 @@
 // 7 Aralık: etkin nokta kapanıp açılınca kart 5 dk bağlanmadı; yeniden bağlanma bloklamadan, kendi kodumuzla.
 #define WIFI_DENEME_ARALIK_SN     20   // bağlantı yokken bu kadar saniyede bir: disconnect, tarama, en güçlü kayıtlı ağ
 #define WIFI_BAGLANMA_BEKLEME_SN  15   // bir bağlanma denemesinin sonucu en fazla bu kadar beklenir (döngü durmaz)
+#define WIFI_KESME_BEKLEME_MS    500   // disconnect'ten sonra taramaya başlamadan önce (hemen taranınca tarama düşüyordu)
+#define WIFI_TARAMA_TEKRAR_SN      2   // tarama başarısız olursa bir sonraki deneme bu kadar saniye sonra
 #define WIFI_RESTART_DK            5   // bu kadar dakika bağlantı yoksa ESP.restart
 #define WIFI_RESTART_ARA_DK       30   // ikinci ve sonraki WiFi restartları: açılıştan en az bu kadar dakika sonra
 #define WDT_SN                    30   // donanım watchdog'u: loop bu kadar saniye takılırsa kart yeniden başlar
