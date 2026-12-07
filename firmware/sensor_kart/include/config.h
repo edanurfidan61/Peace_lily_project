@@ -66,9 +66,16 @@
 #define BLYNK_SUNUCU     "sgp1.blynk.cloud"   // Blynk hesabının bölge sunucusu
 
 // ---------- Ağ dayanıklılığı (5 Aralık: etkin nokta kartı birkaç saat sonra düşürüyordu) ----------
-#define WIFI_CANLI_TUT_SN       45   // ağ geçidine küçük UDP paketi; bağlı değilse yeniden bağlanma denemesi
+#define WIFI_CANLI_TUT_SN       45   // bağlıyken ağ geçidine küçük UDP paketi
+// 7 Aralık: etkin nokta kapanıp açılınca kart 5 dk bağlanmadı; yeniden bağlanma bloklamadan, kendi kodumuzla.
+#define WIFI_DENEME_ARALIK_SN     20   // bağlantı yokken bu kadar saniyede bir: disconnect, tarama, en güçlü kayıtlı ağ
+#define WIFI_BAGLANMA_BEKLEME_SN  15   // bir bağlanma denemesinin sonucu en fazla bu kadar beklenir (döngü durmaz)
+#define WIFI_RESTART_DK            5   // bu kadar dakika bağlantı yoksa ESP.restart
+#define WIFI_RESTART_ARA_DK       30   // ikinci ve sonraki WiFi restartları: açılıştan en az bu kadar dakika sonra
+#define WDT_SN                    30   // donanım watchdog'u: loop bu kadar saniye takılırsa kart yeniden başlar
+// WiFi bağlı ama ThingSpeak'e ulaşılamıyorsa (internet yok):
 #define GONDERIM_HATA_LIMITI     3   // art arda bu kadar başarısız gönderimde WiFi yeniden başlar
-#define YENIDEN_BASLAMA_MIN_DK  60   // kart açıldıktan sonra bu süre dolmadan ESP.restart yapılmaz
+#define YENIDEN_BASLAMA_MIN_DK  60   // o da olmazsa ESP.restart, ama kart açıldıktan bu kadar dakika sonra
 
 // ---------- Yerel sayfa ----------
 // 1: aynı ağdaki telefon/bilgisayar kartın IP'sinden (ya da http://YEREL_AD.local) son ölçümü görür.
