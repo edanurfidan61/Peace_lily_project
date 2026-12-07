@@ -3,6 +3,8 @@
 // Telefondan canlı önizleme, WiFi dayanıklılığı ve SD karta zamanlı çekim.
 // Saat NTP'den (İstanbul); saat yokken çekim yapılmaz. Gündüz/gece Supabase'deki son isik_yuzde'ye
 // göre (histerezisli), okunamazsa saate göre seçilir. Çekimler saate hizalıdır (gündüz :00 :10 ..).
+// Her kare SD'ye yazılır ve Supabase fotograflar deposuna (YYYY-AA-GG/dosya.jpg) yüklenir; yükleme
+// başarılıysa fotograflar tablosuna satır eklenir. Yükleme hatası SD kaydını ve çekim düzenini bozmaz.
 // Gece: flaş PWM, pozlama/kazanç/beyaz dengesi elle; çekimden sonra otomatiğe dönülür.
 // SD 1-bit modda (GPIO 2, 14, 15), GPIO4 flaşa kalır. SD yoksa seri ekrana yazılır, yayın sürer.
 //
@@ -253,7 +255,114 @@ camera_fb_t *kareCek(bool gece) {
   return fb;
 }
 
-// Zamanlı çekim: kareyi çekip SD'ye yazar.
+// ================= Supabase yükleme =================
+// "https://xxx.supabase.co" -> "xxx.supabase.co"
+String supabaseHost() {
+  String u = SUPABASE_URL;
+  int p = u.indexOf("://");
+  if (p >= 0) u = u.substring(p + 3);
+  int s = u.indexOf('/');
+  if (s >= 0) u = u.substring(0, s);
+  return u;
+}
+
+// fotograflar deposuna JPEG yükler: POST /storage/v1/object/fotograflar/<yol>, sadece apikey başlığı.
+// Gövde YUKLEME_PARCA_BAYT parçalarla yazılır, her parçada watchdog beslenir.
+// HTTP kodunu döndürür; < 0 bağlantı/gönderim hatası.
+int depoyaYukle(const String &yol, const uint8_t *veri, size_t boy) {
+  esp_task_wdt_reset();
+  WiFiClientSecure c;
+  c.setInsecure();
+  c.setHandshakeTimeout(10);
+  String host = supabaseHost();
+  if (!c.connect(host.c_str(), 443)) return -1;
+  esp_task_wdt_reset();
+  c.printf("POST /storage/v1/object/fotograflar/%s HTTP/1.1\r\n", yol.c_str());
+  c.printf("Host: %s\r\n", host.c_str());
+  c.printf("apikey: %s\r\n", SUPABASE_ANON_ANAHTAR);
+  c.print("Content-Type: image/jpeg\r\n");
+  c.printf("Content-Length: %u\r\n", (unsigned)boy);
+  c.print("Connection: close\r\n\r\n");
+
+  size_t gonderilen = 0;
+  unsigned long bas = millis();
+  while (gonderilen < boy && millis() - bas < YUKLEME_EN_UZUN_SN * 1000UL) {
+    esp_task_wdt_reset();
+    size_t w = c.write(veri + gonderilen, min((size_t)YUKLEME_PARCA_BAYT, boy - gonderilen));
+    if (w == 0) {
+      if (!c.connected()) break;
+      delay(10);
+      continue;
+    }
+    gonderilen += w;
+  }
+  if (gonderilen < boy) {
+    Serial.printf("Depo: gonderim yarim kaldi (%u/%u bayt)\n", (unsigned)gonderilen, (unsigned)boy);
+    c.stop();
+    return -2;
+  }
+
+  // Cevabın ilk satırı: "HTTP/1.1 200 OK"
+  bas = millis();
+  while (!c.available() && c.connected() && millis() - bas < 10000UL) { esp_task_wdt_reset(); delay(10); }
+  String ilk = c.readStringUntil('\n');
+  int bosluk = ilk.indexOf(' ');
+  int kod = bosluk > 0 ? ilk.substring(bosluk + 1).toInt() : -3;
+  if (kod != 200) {   // hata gövdesinden kısa bir parça
+    String govde;
+    bas = millis();
+    while (millis() - bas < 2000UL && govde.length() < 400 && (c.connected() || c.available())) {
+      while (c.available() && govde.length() < 400) govde += (char)c.read();
+      delay(5);
+    }
+    int g = govde.indexOf("\r\n\r\n");
+    Serial.printf("Depo HTTP %d: %s\n", kod, g >= 0 ? govde.substring(g + 4).c_str() : "");
+  }
+  c.stop();
+  esp_task_wdt_reset();
+  return kod;
+}
+
+// fotograflar tablosuna satır: dosya_yolu, boyut_bayt, aydinlatma, demo. HTTP kodu (201 başarılı).
+int fotografSatiri(const String &yol, size_t boy, bool gece) {
+  esp_task_wdt_reset();
+  WiFiClientSecure istemci;
+  istemci.setInsecure();
+  istemci.setHandshakeTimeout(10);
+  HTTPClient http;
+  http.setConnectTimeout(5000);
+  http.setTimeout(10000);
+  if (!http.begin(istemci, String(SUPABASE_URL) + "/rest/v1/fotograflar")) return -1;
+  http.addHeader("Content-Type", "application/json");
+  http.addHeader("apikey", SUPABASE_ANON_ANAHTAR);
+  http.addHeader("Prefer", "return=minimal");
+  String j = "{\"dosya_yolu\":\"" + yol + "\",\"boyut_bayt\":" + String((unsigned)boy) +
+             ",\"aydinlatma\":\"" + (gece ? "gece" : "gunduz") + "\",\"demo\":" + (DEMO_MODU ? "true" : "false") + "}";
+  int kod = http.POST(j);
+  if (kod != 201) Serial.printf("fotograflar HTTP %d: %s\n", kod, http.getString().c_str());
+  http.end();
+  esp_task_wdt_reset();
+  return kod;
+}
+
+// Kareyi depoya yükler, başarılıysa tabloya satır ekler. Hata çekim düzenini bozmaz.
+void supabaseyeGonder(const struct tm &t, const char *ad, camera_fb_t *fb, bool gece) {
+  if (strlen(SUPABASE_URL) == 0 || strlen(SUPABASE_ANON_ANAHTAR) == 0) return;
+  if (!wifiBagli()) { Serial.println("Supabase: WiFi yok, yuklenmedi (SD'de var)"); return; }
+  char gun[12];
+  strftime(gun, sizeof(gun), "%Y-%m-%d", &t);
+  String yol = String(gun) + "/" + (ad[0] == '/' ? ad + 1 : ad);
+  unsigned long bas = millis();
+  int depo = depoyaYukle(yol, fb->buf, fb->len);
+  if (depo != 200) {
+    Serial.printf("Supabase: %s yuklenemedi (depo %d), SD'de var\n", yol.c_str(), depo);
+    return;
+  }
+  int satir = fotografSatiri(yol, fb->len, gece);
+  Serial.printf("Supabase: %s depo %d, satir %d (%lu ms)\n", yol.c_str(), depo, satir, millis() - bas);
+}
+
+// Zamanlı çekim: kareyi çekip SD'ye yazar, sonra Supabase'e yükler.
 void fotoCek(const struct tm &t, bool gece) {
   char ad[48];
   strftime(ad, sizeof(ad), "/%Y-%m-%d_%H-%M", &t);
@@ -265,20 +374,21 @@ void fotoCek(const struct tm &t, bool gece) {
 
   if (!sdVar) sdVar = sdBaslat();   // SD sonradan takılmış olabilir
   if (!sdVar) {
-    Serial.printf("Foto: SD yok, %s kaydedilmedi\n", ad);
-    esp_camera_fb_return(fb);
-    return;
-  }
-  File f = SD_MMC.open(ad, FILE_WRITE);
-  size_t yazilan = f ? f.write(fb->buf, fb->len) : 0;
-  if (f) f.close();
-  if (yazilan == fb->len) {
-    Serial.printf("Foto: %s %u bayt (%s)\n", ad, (unsigned)fb->len, gece ? "gece" : "gunduz");
+    Serial.printf("Foto: SD yok, %s SD'ye kaydedilmedi\n", ad);
   } else {
-    Serial.printf("Foto: SD'ye yazilamadi, %s (%u/%u bayt)\n", ad, (unsigned)yazilan, (unsigned)fb->len);
-    SD_MMC.end();
-    sdVar = false;   // bir sonraki çekimde yeniden denenir
+    esp_task_wdt_reset();
+    File f = SD_MMC.open(ad, FILE_WRITE);
+    size_t yazilan = f ? f.write(fb->buf, fb->len) : 0;
+    if (f) f.close();
+    if (yazilan == fb->len) {
+      Serial.printf("Foto: %s %u bayt (%s)\n", ad, (unsigned)fb->len, gece ? "gece" : "gunduz");
+    } else {
+      Serial.printf("Foto: SD'ye yazilamadi, %s (%u/%u bayt)\n", ad, (unsigned)yazilan, (unsigned)fb->len);
+      SD_MMC.end();
+      sdVar = false;   // bir sonraki çekimde yeniden denenir
+    }
   }
+  supabaseyeGonder(t, ad, fb, gece);   // SD kaydından bağımsız
   esp_camera_fb_return(fb);
 }
 

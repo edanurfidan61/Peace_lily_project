@@ -1,6 +1,14 @@
 #pragma once
 // Kamera kartı ayarları. Değerler sadece burada durur.
 
+// ---------- Çalışma modu ----------
+// DEMO_MODU 1: sunum günü; Supabase fotograflar satırına demo=true yazılır (grafik, model ve etiketlemeye girmez).
+#define DEMO_MODU 0
+
+// ---------- Supabase yükleme ----------
+#define YUKLEME_PARCA_BAYT   4096    // depoya gönderim parça boyu; her parçada watchdog beslenir
+#define YUKLEME_EN_UZUN_SN     60    // bir karenin yüklemesi bundan uzun sürerse bırakılır (SD kaydı durur)
+
 // ---------- Pinler ----------
 #define FLAS_PIN 4   // ESP32-CAM dahili flaş LED'i (SD 1-bit modda olduğu için boş)
 
