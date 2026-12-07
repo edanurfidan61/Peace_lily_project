@@ -16,12 +16,15 @@
 #define GECE_CEKIM_DK     30
 #define GUNDUZ_AE_SEVIYE   0    // otomatik pozlama seviyesi, -2..2
 
-// ---------- Gece (TAHMİNİ, 6 Aralık'ta SD fotoğraflarına göre ayarlanacak) ----------
-#define FLAS_GUCU_YUZDE   15    // GPIO4 PWM; plandaki başlangıç değeri
-#define FLAS_ON_SURE_MS  300    // çekimden önce flaş yanık bekleme
-#define GECE_POZLAMA     300    // aec_value 0..1200
-#define GECE_KAZANC        5    // agc_gain 0..30
-#define GECE_WB_MODU       1    // 1 güneşli (flaş LED soğuk beyaz); 0 oto, 2 bulutlu, 3 ofis, 4 ev
+// ---------- Gece (7 Aralık: 5-7 Aralık gece kareleri kullanılamaz çıktı, Edanur'un değerleri) ----------
+// Elle pozlama: otomatik pozlama ve kazanç kapalı, beyaz dengesi sabit ön ayar. /test_gece ile denenir.
+#define FLAS_GUCU_YUZDE   100   // GPIO4 PWM
+#define FLAS_ON_SURE_MS   300   // çekimden önce flaş yanık bekleme
+#define FLAS_MAKS_SURE_MS 2000  // flaş en fazla bu kadar yanık kalır
+#define GECE_ATILAN_KARE    3   // flaş yandıktan sonra okunup atılan kare (pozlama otursun)
+#define GECE_POZLAMA     1200   // aec_value, 0..1200
+#define GECE_KAZANC        15   // agc_gain, 0..30
+#define GECE_WB_MODU        1   // sabit beyaz dengesi: 1 güneşli (flaş LED soğuk beyaz); 2 bulutlu, 3 ofis, 4 ev
 
 // ---------- Ağ dayanıklılığı (5 Aralık: kart T420 etkin noktasına 7/24 bağlı kalacak) ----------
 // 7 Aralık: sensör kartıyla aynı bloklamayan yeniden bağlanma (sensor/supabase-blynk).

@@ -111,6 +111,8 @@ yenile();
 </script></body></html>)HTML";
 
 // ================= Kamera =================
+void otomatikAyarlar();
+
 bool kameraBaslat() {
   camera_config_t c = {};
   c.ledc_channel = LEDC_CHANNEL_0;
@@ -123,10 +125,12 @@ bool kameraBaslat() {
   c.xclk_freq_hz = 20000000;
   c.pixel_format = PIXFORMAT_JPEG;
   c.grab_mode = CAMERA_GRAB_LATEST;
+  // fb_count 1: atılan kareden sonra alınan kare, flaş ve elle pozlama ayarlandıktan sonra pozlanmış olur
+  // (2 tamponla eski ayarlarla çekilmiş bir kare kuyrukta bekleyebiliyordu).
   if (psramFound()) {
     c.frame_size = FRAMESIZE_UXGA;   // 1600x1200
     c.jpeg_quality = 10;
-    c.fb_count = 2;
+    c.fb_count = 1;
     c.fb_location = CAMERA_FB_IN_PSRAM;
   } else {
     c.frame_size = FRAMESIZE_SVGA;
@@ -140,13 +144,7 @@ bool kameraBaslat() {
     return false;
   }
   sensor_t *s = esp_camera_sensor_get();
-  // Otomatik pozlama, kazanç ve beyaz dengesi açık (gündüz modu gibi)
-  s->set_exposure_ctrl(s, 1);
-  s->set_aec2(s, 1);
-  s->set_gain_ctrl(s, 1);
-  s->set_whitebal(s, 1);
-  s->set_awb_gain(s, 1);
-  s->set_ae_level(s, aeSeviye);
+  otomatikAyarlar();   // gündüz modu gibi
   Serial.printf("Kamera tamam. PSRAM: %s, sensor PID: 0x%x\n", psramFound() ? "var" : "yok", s->id.PID);
   return true;
 }
@@ -192,40 +190,71 @@ bool saatHazir(struct tm &t) {
   return t.tm_year + 1900 >= 2026;
 }
 
-// Kareyi çekip SD'ye yazar. Gece: flaş + elle pozlama/kazanç/beyaz dengesi, sonra otomatiğe dönüş.
+// Otomatik pozlama, kazanç ve beyaz dengesi (gündüz ve önizleme).
+void otomatikAyarlar() {
+  sensor_t *s = esp_camera_sensor_get();
+  s->set_wb_mode(s, 0);
+  s->set_whitebal(s, 1);
+  s->set_awb_gain(s, 1);
+  s->set_exposure_ctrl(s, 1);
+  s->set_aec2(s, 1);
+  s->set_gain_ctrl(s, 1);
+  s->set_ae_level(s, aeSeviye);
+}
+
+// O moddaki ayarlarla bir kare çeker; dönen kareyi çağıran esp_camera_fb_return ile bırakır.
+// Gece: elle pozlama/kazanç ve sabit beyaz dengesi, flaş FLAS_ON_SURE_MS önce yanar, GECE_ATILAN_KARE
+// kare atılır, asıl kare çekilir, flaş söner (en fazla FLAS_MAKS_SURE_MS yanık), otomatiğe dönülür.
+camera_fb_t *kareCek(bool gece) {
+  esp_task_wdt_reset();
+  if (!gece) {
+    camera_fb_t *at = esp_camera_fb_get();   // ayarlar otursun diye bir kare atılır
+    if (at) esp_camera_fb_return(at);
+    esp_task_wdt_reset();
+    return esp_camera_fb_get();
+  }
+
+  sensor_t *s = esp_camera_sensor_get();
+  s->set_exposure_ctrl(s, 0);
+  s->set_aec2(s, 0);
+  s->set_aec_value(s, GECE_POZLAMA);
+  s->set_gain_ctrl(s, 0);
+  s->set_agc_gain(s, GECE_KAZANC);
+  s->set_whitebal(s, 1);
+  s->set_awb_gain(s, 1);
+  s->set_wb_mode(s, GECE_WB_MODU);
+
+  unsigned long flasBas = millis();
+  flasYak(FLAS_GUCU_YUZDE);
+  delay(FLAS_ON_SURE_MS);
+  int atilan = 0;
+  // Atma, flaş süresinin yarısını aşmasın; asıl kareye zaman kalsın.
+  while (atilan < GECE_ATILAN_KARE && millis() - flasBas < FLAS_MAKS_SURE_MS / 2) {
+    esp_task_wdt_reset();
+    camera_fb_t *at = esp_camera_fb_get();
+    if (at) esp_camera_fb_return(at);
+    atilan++;
+  }
+  esp_task_wdt_reset();
+  camera_fb_t *fb = esp_camera_fb_get();
+  flasYak(0);
+  unsigned long flasSure = millis() - flasBas;
+  otomatikAyarlar();
+  esp_task_wdt_reset();
+  Serial.printf("Gece: flas %%%d %lu ms yandi%s, %d kare atildi, pozlama=%d kazanc=%d wb=%d\n", FLAS_GUCU_YUZDE,
+                flasSure, flasSure > FLAS_MAKS_SURE_MS ? " (SINIR ASILDI)" : "", atilan, GECE_POZLAMA,
+                GECE_KAZANC, GECE_WB_MODU);
+  return fb;
+}
+
+// Zamanlı çekim: kareyi çekip SD'ye yazar.
 void fotoCek(const struct tm &t, bool gece) {
   char ad[48];
   strftime(ad, sizeof(ad), "/%Y-%m-%d_%H-%M", &t);
   if (gece) strcat(ad, "_gece");
   strcat(ad, ".jpg");
 
-  sensor_t *s = esp_camera_sensor_get();
-  if (gece) {
-    s->set_exposure_ctrl(s, 0);
-    s->set_aec_value(s, GECE_POZLAMA);
-    s->set_gain_ctrl(s, 0);
-    s->set_agc_gain(s, GECE_KAZANC);
-    s->set_whitebal(s, 1);
-    s->set_wb_mode(s, GECE_WB_MODU);
-    flasYak(FLAS_GUCU_YUZDE);
-    delay(FLAS_ON_SURE_MS);
-  }
-  // Ayarlar otursun diye eski kareler atılır (gece 2, gündüz 1)
-  for (int i = 0; i < (gece ? 2 : 1); i++) {
-    esp_task_wdt_reset();
-    camera_fb_t *at = esp_camera_fb_get();
-    if (at) esp_camera_fb_return(at);
-  }
-  esp_task_wdt_reset();
-  camera_fb_t *fb = esp_camera_fb_get();
-  esp_task_wdt_reset();
-  if (gece) {
-    flasYak(0);
-    s->set_wb_mode(s, 0);
-    s->set_exposure_ctrl(s, 1);
-    s->set_gain_ctrl(s, 1);
-    s->set_ae_level(s, aeSeviye);
-  }
+  camera_fb_t *fb = kareCek(gece);
   if (!fb) { Serial.printf("Foto: kare alinamadi (%s)\n", ad); return; }
 
   if (!sdVar) sdVar = sdBaslat();   // SD sonradan takılmış olabilir
