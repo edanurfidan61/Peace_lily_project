@@ -24,6 +24,12 @@
 #define GECE_WB_MODU       1    // 1 güneşli (flaş LED soğuk beyaz); 0 oto, 2 bulutlu, 3 ofis, 4 ev
 
 // ---------- Ağ dayanıklılığı (5 Aralık: kart T420 etkin noktasına 7/24 bağlı kalacak) ----------
-#define WIFI_CANLI_TUT_SN      45  // ağ geçidine küçük UDP paketi; kopuksa yeniden bağlanma denemesi
-#define WIFI_KOPUK_LIMIT        4  // art arda bu kadar kontrolde (≈3 dk) bağlantı yoksa WiFi sıfırlanır
-#define YENIDEN_BASLAMA_MIN_DK 60  // açılıştan bu süre dolmadan ESP.restart yapılmaz
+// 7 Aralık: sensör kartıyla aynı bloklamayan yeniden bağlanma (sensor/supabase-blynk).
+#define WIFI_CANLI_TUT_SN         45   // bağlıyken ağ geçidine küçük UDP paketi
+#define WIFI_DENEME_ARALIK_SN     20   // bağlantı yokken bu kadar saniyede bir: disconnect, tarama, en güçlü kayıtlı ağ
+#define WIFI_BAGLANMA_BEKLEME_SN  15   // bir bağlanma denemesinin sonucu en fazla bu kadar beklenir (döngü durmaz)
+#define WIFI_KESME_BEKLEME_MS    500   // disconnect'ten sonra taramaya başlamadan önce
+#define WIFI_TARAMA_TEKRAR_SN      2   // tarama başarısız olursa bir sonraki deneme bu kadar saniye sonra
+#define WIFI_RESTART_DK            5   // bu kadar dakika bağlantı yoksa ESP.restart
+#define WIFI_RESTART_ARA_DK       30   // ikinci ve sonraki WiFi restartları: açılıştan en az bu kadar dakika sonra
+#define WDT_SN                    30   // donanım watchdog'u: loop bu kadar saniye takılırsa kart yeniden başlar
