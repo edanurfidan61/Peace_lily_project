@@ -149,6 +149,13 @@ Olcum olc() {
 
   o.havaSicaklik = dht.readTemperature();
   o.havaNem = dht.readHumidity();
+  // 7 Aralık kararı (Edanur): DHT22 bazen tamamen sıfır veri döndürüyor ve sağlama toplamından geçiyor.
+  // Sıcaklık tam 0.0 ve nem tam %0 birlikte gelirse ölçülemedi (NaN) sayılır; bağıl nem %0 odada gerçek olamaz.
+  if (o.havaSicaklik == 0.0f && o.havaNem == 0.0f) {
+    Serial.println("DHT: 0.0C %0 geldi, olculemedi (NaN) sayildi");
+    o.havaSicaklik = NAN;
+    o.havaNem = NAN;
+  }
 
   o.isikHam = isikHamOku();
   float isik = 100.0f * o.isikHam / 4095.0f;
