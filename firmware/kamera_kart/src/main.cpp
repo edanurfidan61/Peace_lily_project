@@ -1,8 +1,8 @@
 // Barış Çiçeği - kamera kartı (AI Thinker ESP32-CAM)
 //
 // Telefondan canlı önizleme, WiFi dayanıklılığı ve SD karta zamanlı çekim.
-// Saat NTP'den (İstanbul); saat yokken çekim yapılmaz. Gündüz/gece saate göre seçilir
-// (Supabase isik_yuzde ile seçim ve yükleme E2'de). Çekimler saate hizalıdır (gündüz :00 :10 ..).
+// Saat NTP'den (İstanbul); saat yokken çekim yapılmaz. Gündüz/gece Supabase'deki son isik_yuzde'ye
+// göre (histerezisli), okunamazsa saate göre seçilir. Çekimler saate hizalıdır (gündüz :00 :10 ..).
 // Gece: flaş PWM, pozlama/kazanç/beyaz dengesi elle; çekimden sonra otomatiğe dönülür.
 // SD 1-bit modda (GPIO 2, 14, 15), GPIO4 flaşa kalır. SD yoksa seri ekrana yazılır, yayın sürer.
 //
@@ -24,6 +24,8 @@
 #include <Arduino.h>
 #include <WiFi.h>
 #include <WiFiUdp.h>
+#include <WiFiClientSecure.h>
+#include <HTTPClient.h>
 #include <WebServer.h>
 #include <esp_system.h>
 #include <esp_task_wdt.h>
@@ -61,7 +63,10 @@ WebServer sunucu(80);
 int aeSeviye = GUNDUZ_AE_SEVIYE;
 bool sdVar = false;
 bool saatYazildi = false;
-long sonSlot = -1;               // son çekimin zaman dilimi (epoch / aralık)
+long sonSlot = -1;               // son kontrol edilen GUNDUZ_CEKIM_DK dilimi (epoch / aralık)
+long sonGeceSlot = -1;           // son gece çekiminin GECE_CEKIM_DK dilimi
+bool geceModu = false;           // histerezis için önceki mod
+bool modBelirlendi = false;
 unsigned long sonCanliTut = 0;
 unsigned long sonDurum = 0;
 
@@ -112,6 +117,7 @@ yenile();
 
 // ================= Kamera =================
 void otomatikAyarlar();
+bool wifiBagli();
 
 bool kameraBaslat() {
   camera_config_t c = {};
@@ -276,6 +282,94 @@ void fotoCek(const struct tm &t, bool gece) {
   esp_camera_fb_return(fb);
 }
 
+// ================= Gündüz/gece seçimi =================
+// 1970-01-01'den bu yana gün (proleptik Gregoryen); timegm yerine.
+long gunSayisi(int y, int m, int d) {
+  y -= m <= 2;
+  long era = (y >= 0 ? y : y - 399) / 400;
+  long yoe = y - era * 400;
+  long doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1;
+  long doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+  return era * 146097 + doe - 719468;
+}
+
+// PostgREST timestamptz: "2026-12-07T15:27:42.123456+00:00" -> epoch (UTC)
+bool zamanCoz(const char *z, time_t &sonuc) {
+  int y, mo, d, h, mi, s;
+  if (sscanf(z, "%d-%d-%dT%d:%d:%d", &y, &mo, &d, &h, &mi, &s) != 6) return false;
+  const char *p = z + 19;
+  if (*p == '.') { p++; while (*p >= '0' && *p <= '9') p++; }
+  long fark = 0;
+  if (*p == '+' || *p == '-') {
+    int oh = 0, om = 0;
+    sscanf(p + 1, "%d:%d", &oh, &om);
+    fark = (oh * 3600L + om * 60L) * (*p == '-' ? -1 : 1);
+  }
+  sonuc = (time_t)(gunSayisi(y, mo, d) * 86400L + h * 3600L + mi * 60L + s - fark);
+  return true;
+}
+
+// Supabase'den olcumler'in son satırı. true: isik ve satırın yaşı (sn) okundu.
+// Sadece apikey başlığı (publishable anahtar). Başarısızlık sebebi seri ekrana yazılır.
+bool sonIsikOku(float &isik, long &yasSn) {
+  if (!wifiBagli()) { Serial.print("Isik: WiFi yok"); return false; }
+  esp_task_wdt_reset();
+  WiFiClientSecure istemci;
+  istemci.setInsecure();
+  istemci.setHandshakeTimeout(10);
+  HTTPClient http;
+  http.setConnectTimeout(5000);
+  http.setTimeout(10000);
+  String url = String(SUPABASE_URL) + "/rest/v1/olcumler?select=zaman,isik_yuzde&order=zaman.desc&limit=1";
+  if (!http.begin(istemci, url)) { Serial.print("Isik: istek kurulamadi"); return false; }
+  http.addHeader("apikey", SUPABASE_ANON_ANAHTAR);
+  int kod = http.GET();
+  String g = kod == 200 ? http.getString() : String();
+  http.end();
+  esp_task_wdt_reset();
+  if (kod != 200) { Serial.printf("Isik: HTTP %d", kod); return false; }
+  // [{"zaman":"...","isik_yuzde":39}]
+  int z = g.indexOf("\"zaman\":\"");
+  int i = g.indexOf("\"isik_yuzde\":");
+  if (z < 0 || i < 0) { Serial.printf("Isik: cevap anlasilmadi '%s'", g.substring(0, 80).c_str()); return false; }
+  String deger = g.substring(i + 13);
+  deger.trim();
+  if (deger.startsWith("null")) { Serial.print("Isik: son satirda isik_yuzde bos"); return false; }
+  isik = deger.toFloat();
+  time_t zaman;
+  if (!zamanCoz(g.c_str() + z + 9, zaman)) { Serial.print("Isik: zaman anlasilmadi"); return false; }
+  yasSn = (long)(time(nullptr) - zaman);
+  return true;
+}
+
+bool saateGoreGece(const struct tm &t) {
+  int dk = t.tm_hour * 60 + t.tm_min;
+  return !(dk >= GUNDUZ_BASLA_DK && dk < GUNDUZ_BITIS_DK);
+}
+
+// Her GUNDUZ_CEKIM_DK diliminde bir kez çağrılır; okunan isik_yuzde ve kararı seri ekrana yazar.
+bool modSec(const struct tm &t) {
+  float isik = NAN;
+  long yas = 0;
+  bool okundu = sonIsikOku(isik, yas);
+  if (okundu && yas <= ISIK_EN_ESKI_DK * 60L) {
+    bool onceki = modBelirlendi ? geceModu : saateGoreGece(t);
+    if (isik < ISIK_GECE_ESIK) geceModu = true;
+    else if (isik > ISIK_GECE_ESIK + ISIK_HISTEREZIS) geceModu = false;
+    else geceModu = onceki;
+    Serial.printf("Mod: isik_yuzde=%.1f (%ld sn once), esik %d/%d -> %s\n", isik, yas, ISIK_GECE_ESIK,
+                  ISIK_GECE_ESIK + ISIK_HISTEREZIS, geceModu ? "gece" : "gunduz");
+  } else {
+    geceModu = saateGoreGece(t);
+    if (okundu) Serial.printf("Mod: isik_yuzde=%.1f ama %ld dk eski", isik, yas / 60);
+    Serial.printf(" -> saate gore %s\n", geceModu ? "gece" : "gunduz");
+  }
+  modBelirlendi = true;
+  return geceModu;
+}
+
+// Her GUNDUZ_CEKIM_DK diliminde (saate hizalı) mod seçilir. Gündüz her dilimde, gece
+// GECE_CEKIM_DK diliminde bir kez çekilir.
 void zamanliCekim() {
   struct tm t;
   if (!saatHazir(t)) return;
@@ -284,11 +378,16 @@ void zamanliCekim() {
     Serial.printf("Saat alindi: %04d-%02d-%02d %02d:%02d:%02d\n", t.tm_year + 1900, t.tm_mon + 1, t.tm_mday,
                   t.tm_hour, t.tm_min, t.tm_sec);
   }
-  bool gece = !(t.tm_hour >= GUNDUZ_BASLA_SAAT && t.tm_hour < GUNDUZ_BITIS_SAAT);
-  long aralikSn = (gece ? GECE_CEKIM_DK : GUNDUZ_CEKIM_DK) * 60L;
-  long slot = (long)(time(nullptr) / aralikSn);
+  time_t simdi = time(nullptr);
+  long slot = (long)(simdi / (GUNDUZ_CEKIM_DK * 60L));
   if (slot == sonSlot) return;
   sonSlot = slot;
+  bool gece = modSec(t);
+  if (gece) {
+    long geceSlot = (long)(simdi / (GECE_CEKIM_DK * 60L));
+    if (geceSlot == sonGeceSlot) return;   // bu yarım saatte gece karesi çekildi
+    sonGeceSlot = geceSlot;
+  }
   fotoCek(t, gece);
 }
 

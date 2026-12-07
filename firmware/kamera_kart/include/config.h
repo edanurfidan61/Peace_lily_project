@@ -9,9 +9,15 @@
 #define NTP_SUNUCU1 "pool.ntp.org"
 #define NTP_SUNUCU2 "time.google.com"
 
-// ---------- Çekim (5 Aralık: mod şimdilik saate göre, Supabase isik_yuzde E2'de) ----------
-#define GUNDUZ_BASLA_SAAT  8    // GUNDUZ_BASLA_SAAT:00 – GUNDUZ_BITIS_SAAT:00 arası gündüz
-#define GUNDUZ_BITIS_SAAT 19
+// ---------- Çekim ----------
+// Gündüz/gece: Supabase olcumler'in son satırındaki isik_yuzde (7 Aralık, Edanur).
+// isik_yuzde < ISIK_GECE_ESIK gece, > ISIK_GECE_ESIK + ISIK_HISTEREZIS gündüz, arada önceki mod.
+// Okunamazsa ya da son satır ISIK_EN_ESKI_DK'dan eskiyse saate göre: GUNDUZ_BASLA_DK – GUNDUZ_BITIS_DK gündüz.
+#define ISIK_GECE_ESIK    15    // %
+#define ISIK_HISTEREZIS    5    // %
+#define ISIK_EN_ESKI_DK   15
+#define GUNDUZ_BASLA_DK  (8 * 60 + 30)    // 08:30
+#define GUNDUZ_BITIS_DK  (16 * 60 + 30)   // 16:30
 #define GUNDUZ_CEKIM_DK   10
 #define GECE_CEKIM_DK     30
 #define GUNDUZ_AE_SEVIYE   0    // otomatik pozlama seviyesi, -2..2
