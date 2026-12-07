@@ -61,8 +61,9 @@
 
 // ---------- Veri hedefleri (1: açık, 0: kapalı) ----------
 #define HEDEF_THINGSPEAK 1
-#define HEDEF_SUPABASE   0   // Tolga tabloyu açınca 1 yap
-#define HEDEF_BLYNK      0   // 2. hafta
+#define HEDEF_SUPABASE   1
+#define HEDEF_BLYNK      1
+#define BLYNK_SUNUCU     "sgp1.blynk.cloud"   // Blynk hesabının bölge sunucusu
 
 // ---------- Ağ dayanıklılığı (5 Aralık: etkin nokta kartı birkaç saat sonra düşürüyordu) ----------
 #define WIFI_CANLI_TUT_SN       45   // ağ geçidine küçük UDP paketi; bağlı değilse yeniden bağlanma denemesi

@@ -331,6 +331,9 @@ int thingspeakGonder(const Olcum &o) {
 }
 
 // yaprak_sicaklik ve delta_t gönderilmez; şemada boş (null) kalır.
+// Ölçülemeyen değer (NaN) "null" olarak gider (sayi()).
+// Sadece apikey başlığı: publishable anahtar JWT değildir, Authorization: Bearer ile gönderilmez.
+// Prefer: return=minimal -> sunucu eklenen satırı geri göndermez (201, gövde boş).
 void supabaseGonder(const Olcum &o) {
   if (strlen(SUPABASE_ANON_ANAHTAR) == 0) { Serial.println("Supabase: anahtar yok, atlandi"); return; }
   String j = "{";
@@ -348,23 +351,32 @@ void supabaseGonder(const Olcum &o) {
   j += "}";
   int kod = httpsIstek("POST", String(SUPABASE_URL) + "/rest/v1/olcumler", j, "application/json",
                        "apikey", SUPABASE_ANON_ANAHTAR,
-                       "Authorization", String("Bearer ") + SUPABASE_ANON_ANAHTAR);
+                       "Prefer", "return=minimal");
   sonSupabaseKod = kod;
   Serial.printf("Supabase: %d\n", kod);
 }
 
-// Blynk HTTP API. Sanal pinler: V0 toprak, V1 hava sıcaklığı, V2 hava nemi,
-// V3 ışık, V4 ve V5 boş (eskiden MLX), V6 durum.
+// Blynk HTTP API (BLYNK_SUNUCU). Sanal pinler: V0 toprak, V1 hava sıcaklığı, V2 hava nemi,
+// V3 ışık, V4 VPD (kPa), V5 boş, V6 durum.
 // Olay kodları ("yakinda_sula", "sula", "sulandi") Blynk şablonunda tanımlanmalı.
 void blynkOlay(const char *kod) {
-  String e = "https://blynk.cloud/external/api/logEvent?token=" + String(BLYNK_TOKEN) + "&code=" + kod;
+  String e = "https://" BLYNK_SUNUCU "/external/api/logEvent?token=" + String(BLYNK_TOKEN) + "&code=" + kod;
   Serial.printf("Blynk olay %s: %d\n", kod, httpsIstek("GET", e, "", nullptr));
 }
 
+// Ölçülemeyen değer (NaN) Blynk'e gönderilmez; "null" sayısal datastream'de hata verir, pin eski değerde kalır.
+void blynkPin(String &u, int pin, float v, int basamak) {
+  if (!isnan(v)) u += "&V" + String(pin) + "=" + String(v, basamak);
+}
+
 void blynkGonder(const Olcum &o) {
-  String u = "https://blynk.cloud/external/api/batch/update?token=" + String(BLYNK_TOKEN);
-  u += "&V0=" + sayi(o.toprakYuzde, 1) + "&V1=" + sayi(o.havaSicaklik) + "&V2=" + sayi(o.havaNem, 1);
-  u += "&V3=" + sayi(o.isikYuzde, 1) + "&V6=" + String((int)o.durum);
+  String u = "https://" BLYNK_SUNUCU "/external/api/batch/update?token=" + String(BLYNK_TOKEN);
+  blynkPin(u, 0, o.toprakYuzde, 1);
+  blynkPin(u, 1, o.havaSicaklik, 2);
+  blynkPin(u, 2, o.havaNem, 1);
+  blynkPin(u, 3, o.isikYuzde, 1);
+  blynkPin(u, 4, o.vpdKpa, 2);
+  u += "&V6=" + String((int)o.durum);
   Serial.printf("Blynk: %d\n", httpsIstek("GET", u, "", nullptr));
 }
 
