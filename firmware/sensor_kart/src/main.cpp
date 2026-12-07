@@ -108,6 +108,7 @@ float sonEgim = NAN;
 float oncekiYerelNem = NAN;
 Durum oncekiDurum = NORMAL;
 unsigned long sonYerel = 0, sonBulut = 0, sonWifiDeneme = 0, sonHatirlatma = 0;
+bool bekleyenGonderim = false;   // gönderim zamanı WiFi yokken geldi; bağlantı gelince son ölçüm gönderilir
 unsigned long sulamaMesajiBitis = 0;   // "Tesekkurler" mesajı ve mavi LED ne zamana kadar
 bool ilkTur = true;
 
@@ -623,8 +624,10 @@ void gonderimSonucu(bool gitti) {
 void bulutaGonder(Olcum o) {
   if (!wifiBagli()) {
     durumSatiri(0);
+    bekleyenGonderim = true;
     return;
   }
+  bekleyenGonderim = false;
   o.rssi = WiFi.RSSI();
   int tsKod = HEDEF_THINGSPEAK ? thingspeakGonder(o) : 0;
   if (HEDEF_SUPABASE) supabaseGonder(o);
@@ -873,6 +876,15 @@ void loop() {
     bulutaGonder(son);
   }
   wifiBakim();
+  // Kaçan gönderim: bağlantı gelince son ölçümü hemen gönder. Eğim tamponuna tekrar eklenmez.
+  // Bir sonraki düzenli gönderime 15 sn'den az kaldıysa (ThingSpeak sınırı) onu bekle.
+  if (bekleyenGonderim && wifiBagli()) {
+    bekleyenGonderim = false;
+    if (BULUT_ARALIGI_SN * 1000UL - (millis() - sonBulut) > 15000UL) {
+      Serial.println("Baglanti geldi, kacan gonderim yapiliyor.");
+      bulutaGonder(son);
+    }
+  }
   if (millis() - sonCanliTut >= WIFI_CANLI_TUT_SN * 1000UL) {
     sonCanliTut = millis();
     canliTut();
