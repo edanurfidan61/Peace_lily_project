@@ -37,7 +37,7 @@
 #define FLAS_MAKS_SURE_MS 2000  // flaş en fazla bu kadar yanık kalır
 #define GECE_ATILAN_KARE    3   // flaş yandıktan sonra okunup atılan kare (pozlama otursun)
 #define GECE_POZLAMA     1200   // aec_value, 0..1200
-#define GECE_KAZANC        15   // agc_gain, 0..30
+#define GECE_KAZANC        30   // agc_gain, 0..30
 #define GECE_WB_MODU        1   // sabit beyaz dengesi: 1 güneşli (flaş LED soğuk beyaz); 2 bulutlu, 3 ofis, 4 ev
 
 // ---------- Ağ dayanıklılığı (5 Aralık: kart T420 etkin noktasına 7/24 bağlı kalacak) ----------
