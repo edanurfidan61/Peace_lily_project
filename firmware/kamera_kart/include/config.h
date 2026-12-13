@@ -24,8 +24,8 @@
 #define ISIK_GECE_ESIK    15    // %
 #define ISIK_HISTEREZIS    5    // %
 #define ISIK_EN_ESKI_DK   15
-#define GUNDUZ_BASLA_DK  (8 * 60 + 30)    // 08:30
-#define GUNDUZ_BITIS_DK  (16 * 60 + 30)   // 16:30
+#define GUNDUZ_BASLA_DK  (9 * 60)         // 09:00 (Tolga, 13 Aralık)
+#define GUNDUZ_BITIS_DK  (16 * 60)        // 16:00 (Tolga, 13 Aralık)
 #define GUNDUZ_CEKIM_DK   10
 #define GECE_CEKIM_DK     10
 #define GUNDUZ_AE_SEVIYE   0    // otomatik pozlama seviyesi, -2..2
