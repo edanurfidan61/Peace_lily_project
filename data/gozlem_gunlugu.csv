@@ -49,3 +49,4 @@ zaman,olay,miktar_ml,aciklama,yazan
 2026-12-12T12:27+03:00,not,,"Hafif sarkma (dış yapraklar), solma yok. Toprak %25,8, hava nemi %56,8, 14,3°C. Karar: oda ısıtılmayacak, nem azaltılmayacak",Edanur
 2026-12-12T17:00+03:00,not,,"Kamera Supabase yüklemesi durdu (son kare 17:00, id 102), 19:51'de kendiliğinden yeniden başladı. Flaş çakıyordu, kareler SD'de olabilir",Edanur
 2026-12-13T10:40+03:00,not,,"Bitki hâlâ belirgin eğilmedi. Toprak 5 saatte %25,2-26,2 arası (gürültü), günde ~0,5-1 puan düşüyor (~14°C). Saat başı kamera kareleri eksik",Edanur
+2026-12-13T18:35+03:00,yer_degisti,,"Kamera kadrajı hafif kaydı. Saat yaklaşık",Edanur
