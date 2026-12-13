@@ -454,7 +454,9 @@ bool sonIsikOku(float &isik, long &yasSn) {
   HTTPClient http;
   http.setConnectTimeout(5000);
   http.setTimeout(10000);
-  String url = String(SUPABASE_URL) + "/rest/v1/olcumler?select=zaman,isik_yuzde&order=zaman.desc&limit=1";
+  // Demo ölçümleri normal modda gece/gündüz kararına girmez; DEMO_MODU 1 iken sadece demo satırları okunur.
+  String url = String(SUPABASE_URL) + "/rest/v1/olcumler?select=zaman,isik_yuzde&demo=eq." +
+               (DEMO_MODU ? "true" : "false") + "&order=zaman.desc&limit=1";
   if (!http.begin(istemci, url)) { Serial.print("Isik: istek kurulamadi"); return false; }
   http.addHeader("apikey", SUPABASE_ANON_ANAHTAR);
   int kod = http.GET();
