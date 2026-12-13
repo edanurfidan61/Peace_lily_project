@@ -60,7 +60,7 @@
 #define EGIM_PENCERE_OLCUM (int)(EGIM_PENCERE_SAAT * 3600 / BULUT_ARALIGI_SN)
 
 // ---------- Veri hedefleri (1: açık, 0: kapalı) ----------
-#define HEDEF_THINGSPEAK 1
+#define HEDEF_THINGSPEAK 1   // 0 olursa WiFi kurtarma çalışmaz (hata sayacı ThingSpeak sonucuna bakar)
 #define HEDEF_SUPABASE   1
 #define HEDEF_BLYNK      1
 #define BLYNK_SUNUCU     "sgp1.blynk.cloud"   // Blynk hesabının bölge sunucusu
