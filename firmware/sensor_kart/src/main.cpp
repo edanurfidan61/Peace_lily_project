@@ -518,7 +518,7 @@ void durumSatiri(int tsKod) {
 // gerçek bir üründe sunucu sertifikası doğrulanmalı.
 int httpsIstek(const String &yontem, const String &url, const String &govde, const char *icerikTuru,
                const String &ekBaslik1 = "", const String &ekDeger1 = "",
-               const String &ekBaslik2 = "", const String &ekDeger2 = "") {
+               const String &ekBaslik2 = "", const String &ekDeger2 = "", String *cevap = nullptr) {
   esp_task_wdt_reset();          // en kötü durumda DNS + bağlanma 5 + TLS 10 + cevap 10 sn, ~50 sn < WDT_SN
   WiFiClientSecure istemci;
   istemci.setInsecure();
@@ -532,13 +532,16 @@ int httpsIstek(const String &yontem, const String &url, const String &govde, con
   if (ekBaslik2.length()) http.addHeader(ekBaslik2, ekDeger2);
   int kod = http.sendRequest(yontem.c_str(), govde);
   if (kod < 200 || kod >= 300) Serial.printf("HTTP %d: %s\n", kod, http.getString().c_str());
+  else if (cevap) *cevap = http.getString();   // 2xx gövdesi sadece isteyene okunur
   http.end();
   esp_task_wdt_reset();
   return kod;
 }
 
 // Alan sırası: 1 toprak, 2 hava sıcaklığı, 3 hava nemi, 4 ışık, 5 ve 6 boş (eskiden MLX), 7 VPD, 8 durum.
-// HTTP kodunu döndürür; < 0 bağlantı/zaman aşımı hatası, 0 gönderilmedi (anahtar yok).
+// HTTP kodunu döndürür; < 0 bağlantı/zaman aşımı hatası, 0 kayıt düşmedi (anahtar yok ya da ThingSpeak reddetti).
+// ThingSpeak kaydı almazsa (15 sn sınırı) HTTP 200 ile gövdede "0" döner; bu başarısız sayılır ama
+// ağ çalıştığı için gonderimSonucu()'ndaki hata sayacını artırmaz.
 int thingspeakGonder(const Olcum &o) {
   if (strlen(THINGSPEAK_YAZMA_ANAHTARI) == 0) { Serial.println("ThingSpeak: anahtar yok, atlandi"); return 0; }
   String g = "api_key=" + String(THINGSPEAK_YAZMA_ANAHTARI);
@@ -548,7 +551,14 @@ int thingspeakGonder(const Olcum &o) {
   if (!isnan(o.isikYuzde)) g += "&field4=" + sayi(o.isikYuzde, 1);
   if (!isnan(o.vpdKpa)) g += "&field7=" + sayi(o.vpdKpa, 3);
   g += "&field8=" + String((int)o.durum);
-  int kod = httpsIstek("POST", "https://api.thingspeak.com/update", g, "application/x-www-form-urlencoded");
+  String cevap;
+  int kod = httpsIstek("POST", "https://api.thingspeak.com/update", g, "application/x-www-form-urlencoded",
+                       "", "", "", "", &cevap);
+  cevap.trim();
+  if (kod >= 200 && kod < 300 && cevap == "0") {
+    Serial.println("ThingSpeak: reddedildi (cevap 0, 15 sn siniri?)");
+    kod = 0;
+  }
   sonThingspeakKod = kod;
   return kod;
 }
