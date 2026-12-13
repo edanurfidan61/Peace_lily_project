@@ -74,7 +74,7 @@
 #define WIFI_TARAMA_TEKRAR_SN      2   // tarama başarısız olursa bir sonraki deneme bu kadar saniye sonra
 #define WIFI_RESTART_DK            5   // bu kadar dakika bağlantı yoksa ESP.restart
 #define WIFI_RESTART_ARA_DK       30   // ikinci ve sonraki WiFi restartları: açılıştan en az bu kadar dakika sonra
-#define WDT_SN                    30   // donanım watchdog'u: loop bu kadar saniye takılırsa kart yeniden başlar
+#define WDT_SN                    60   // donanım watchdog'u: loop bu kadar saniye takılırsa kart yeniden başlar
 // WiFi bağlı ama ThingSpeak'e ulaşılamıyorsa (internet yok):
 #define GONDERIM_HATA_LIMITI     3   // art arda bu kadar başarısız gönderimde WiFi yeniden başlar
 #define YENIDEN_BASLAMA_MIN_DK  60   // o da olmazsa ESP.restart, ama kart açıldıktan bu kadar dakika sonra

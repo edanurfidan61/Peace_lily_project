@@ -519,7 +519,7 @@ void durumSatiri(int tsKod) {
 int httpsIstek(const String &yontem, const String &url, const String &govde, const char *icerikTuru,
                const String &ekBaslik1 = "", const String &ekDeger1 = "",
                const String &ekBaslik2 = "", const String &ekDeger2 = "") {
-  esp_task_wdt_reset();          // en kötü durumda bağlanma 5 + TLS 10 + cevap 10 sn < WDT_SN
+  esp_task_wdt_reset();          // en kötü durumda DNS + bağlanma 5 + TLS 10 + cevap 10 sn, ~50 sn < WDT_SN
   WiFiClientSecure istemci;
   istemci.setInsecure();
   istemci.setHandshakeTimeout(10);  // varsayılan 120 sn, watchdog'u aşardı
