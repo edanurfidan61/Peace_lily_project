@@ -27,7 +27,7 @@
 #define GUNDUZ_BASLA_DK  (8 * 60 + 30)    // 08:30
 #define GUNDUZ_BITIS_DK  (16 * 60 + 30)   // 16:30
 #define GUNDUZ_CEKIM_DK   10
-#define GECE_CEKIM_DK     30
+#define GECE_CEKIM_DK     10
 #define GUNDUZ_AE_SEVIYE   0    // otomatik pozlama seviyesi, -2..2
 
 // ---------- Gece (7 Aralık: 5-7 Aralık gece kareleri kullanılamaz çıktı, Edanur'un değerleri) ----------
