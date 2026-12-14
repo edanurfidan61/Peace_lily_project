@@ -16,6 +16,8 @@ Bu dosya Claude Code içindir. Kod PR'larının sırasını kişi kişi tanımla
 
 13 Aralık'ta sunum 21 Aralık'a kaydı ve veri durumu netleşti (aşağıda Bilinen veri durumu). Bölüm buna göre yeniden sıralandı: önce veri, sonra model, sonra web. Eski T3, T4, T5, T10 ve timelapse bu bölümün sonundaki "Vakit kalırsa" listesinde.
 
+15 Aralık'ta karar ağacı asıl karar modeli oldu (Alınan kararlar). Kalan saat ağacın SULA eşiğini kullandığı için T8 (ağaç) T7'den (kalan saat ve kart için başlık dosyası) önceye alındı.
+
 ### T1 Veritabanı kaydı, veri indirme ve envanter
 
 - [x] Tamamlandı
@@ -41,50 +43,57 @@ Bu dosya Claude Code içindir. Kod PR'larının sırasını kişi kişi tanımla
 - Hedef: 16 Aralık
 - Branch: `ml/veri-hazirla`
 - PR başlığı: `ml: olcum ve gozlemleri tek tabloda birlestir`
-- **Gerekli:** T1; Bekleyen kararlar'daki eğitim/test ayrımı ve SULAMA kararları
+- **Gerekli:** T1
 
 **Yapılacaklar**
 - `ml/veri_hazirla.py`: ThingSpeak ve Supabase ölçümlerini tek tabloda birleştirir. Aynı gönderim iki kaynakta varsa (zaman farkı 1 dakikadan az) bir kez sayılır.
-- `nem_egimi` her satır için `toprak_yuzde`'den yeniden hesaplanır (son 6 saat, %/saat). Kartın gönderdiği değer kullanılmaz; ThingSpeak'te bu alan yok.
-- Gözlemler `data/gozlem_gunlugu.csv`'den. Günlükte geçersiz denen satırlar ve aralıklar dışlanır; liste `ml/ayar.json`'da tutulur ve PR'da kullanıcıya gösterilir.
-- Hedefler: `ilk_sarkmaya_saat` ve `karar` (Bekleyen kararlar'daki tanımlarla; `ESIK_YAKINDA_SAAT` parametre).
-- Çıktıya `parca` (A / B, Bilinen veri durumu'na göre) ve günlükteki ısıtıcı aralıklarından `isitici` (0/1) sütunu.
+- `nem_egimi` her satır için `toprak_yuzde`'den yeniden hesaplanır (son 6 saat, %/saat; tanım Alınan kararlar'da). Kartın gönderdiği değer kullanılmaz; ThingSpeak'te bu alan yok.
+- Gözlemler `data/gozlem_gunlugu.csv`'den. Günlükte geçersiz denen satırlar ve aralıklar dışlanır; liste `ml/ayar.json`'da gerekçesiyle tutulur ve PR'da kullanıcıya gösterilir. 12 Ara 00:45 `ilk_sarkma` etiket başlangıcı sayılmaz; günlükten silinmez, `ayar.json`'da gerekçesiyle dışlanır.
+- Hedef: `karar` (SULA / NORMAL), Alınan kararlar'daki aralıklarla. 5 Ara 14:51 – 6 Ara 08:40 dışlanır. B'de fotoğrafla doğrulanan yeni bir sarkma olursa zamanı `ayar.json`'a girilir; ondan sonrası SULA. B'de sunumdan önce sulanırsa sulamadan `toparlandi`'ya kadar dışlanır, sonrası NORMAL. YAKINDA_SULA etiket değildir (T7).
+- Çıktıya `parca` (4 Ara kuru, 5 Ara kuru, A, B), `bolum` (eğitim: 4 Ara kuru ve A; test: 5 Ara kuru ve B) ve günlükteki ısıtıcı aralıklarından `isitici` (0/1) sütunu.
 - `demo=true` satırlar çıkarılır.
 
 **Bitti sayılır**
-- Tablo çıkıyor; her sulama ve ilk sarkma gözlemi doğru zamana denk geliyor; dışlanan satır sayısı yazdırılıyor (kullanıcı birkaç satırı kontrol eder).
+- Tablo çıkıyor; etiket aralıklarının sınırları Alınan kararlar'daki saatlerle ve günlükteki olaylarla aynı; parça parça satır sayısı ve dışlanan satır sayısı yazdırılıyor (kullanıcı birkaç satırı kontrol eder).
 
-### T7 ML: kalan saat ve toprak nemi tahmini
+### T8 ML: karar ağacı
 
 - [ ] Tamamlandı
 - Hedef: 17 Aralık
-- Branch: `ml/regresyon`
-- PR başlığı: `ml: kalan saat ve toprak nemi tahmini`
-- **Gerekli:** T6; eğitim/test ayrımı kararı
+- Branch: `ml/karar-agaci`
+- PR başlığı: `ml: karar agaci ve kart kuraliyla karsilastirma`
+- **Gerekli:** T6
 
 **Yapılacaklar**
-- Kalan saat (ana yöntem): son 6 saatlik nem eğimini ilk sarkma nemine kadar uzatır. Sarkma nemi koda yazılmaz; Döngü 2'deki `ilk_sarkma` anındaki `toprak_yuzde`'den hesaplanır.
+- `ml/karar_agaci.py`: asıl karar modeli. `DecisionTreeClassifier(max_depth=3, class_weight="balanced")`; girdiler `toprak_yuzde`, `nem_egimi`, `vpd_kpa`, `isik_yuzde`; hedef `karar` (SULA / NORMAL).
+- Eğitim: 4 Ara kuru parça ve A. Test: 5 Ara kuru parça ve B. Test için karışıklık matrisi ve doğruluk.
+- Ağaç `toprak_yuzde` dışında bir değişkenle bölüyorsa çıktıda ve PR'da açıkça yazılır.
+- SULA eşiği: ağacın SULA'yı ayırdığı `toprak_yuzde` değeri. Birden fazla toprak bölmesi varsa hangisinin eşik olduğu kullanıcıya sorulur.
+- Ek tablo: kartın gönderdiği `durum` ile `karar` aynı satırlarda karışıklık matrisiyle karşılaştırılır. Döngü 2'deki `durum`'un 5 dk önceki eğimle hesaplandığı Notlar'a yazılır.
+- Ağaç ve SULA eşiği JSON olarak (T7 ve web için), ağacın çizimi PNG olarak (slayt için).
+- PR Notlar'ına: ağacın toprak eşiği %0 ile en düşük NORMAL değer arasındaki boşluğun ortasıdır; o aralıkta veri yok. Test başarısı bu yüzden yüksek çıkar, eşiğin doğruluğunu göstermez. Eşik yorumlanırken not olarak: günlükte 1 Ara 14:29'da toprak ~%7 iken bitki dikti, sarkma birkaç saat sonra geldi (eğitim verisi değil; sensör sonradan yeniden takıldı).
+- 19 Aralık'ta ağaç en son B verisiyle yeniden üretilir (T7'deki başlık dosyasıyla birlikte).
+
+**Bitti sayılır**
+- Tek komutla test karışıklık matrisi, kart karşılaştırma tablosu, JSON ve PNG dosyaya yazılıyor.
+
+### T7 ML: kalan saat, toprak nemi tahmini ve kart için başlık dosyası
+
+- [ ] Tamamlandı
+- Hedef: 18 Aralık (başlık dosyası Edanur'a en geç 19 Aralık)
+- Branch: `ml/regresyon`
+- PR başlığı: `ml: kalan saat, toprak nemi tahmini ve kart basligi`
+- **Gerekli:** T8 (ağaç ve SULA eşiği)
+
+**Yapılacaklar**
+- Kalan saat: son 6 saatlik nem eğimini ağacın SULA eşiğine kadar uzatır (toprağın eşiğe inmesine kalan saat). Kalan saat `ESIK_YAKINDA_SAAT`'in (24) altına inince YAKINDA_SULA. Hesap kartın bugünkü `sulaEsigineSaat` hesabıyla aynı biçimde yapılır.
 - Toprak nemi tahmini: B parçası zamana göre bölünür (ilk günler eğitim, son günler test). Lineer regresyon `toprak_yuzde`'yi ufuk kadar ileriye tahmin eder (girdiler `toprak_yuzde`, `nem_egimi`, `vpd_kpa`, `isik_yuzde`, `isitici`; ufuk parametre, varsayılan 24 saat). "Değişmez" tahminiyle karşılaştırılır; ölçü MAE (puan).
-- Katsayılar ve sarkma nemi web için JSON.
+- Kart için C başlık dosyası: ağaç ve kalan saat hesabı. Bilgisayarda bir C derleyicisiyle derlenir ve tüm satırlarda sklearn'ün ağacı ve Python'daki kalan saatle aynı sonucu verdiği test edilir. Edanur'a en geç 19 Aralık'ta teslim (E5). 19 Aralık'ta ağaç ve başlık dosyası en son B verisiyle yeniden üretilir ve test yeniden çalıştırılır; teslim edilen dosya bu son haldir.
+- SULA eşiği ve regresyon katsayıları web için JSON.
 
 **Bitti sayılır**
 - Tek komutla MAE tablosu (regresyon ve "değişmez") ve kalan saat hesabı çıkıyor.
-
-### T8 ML: karar ağacı ve firmware kuralları
-
-- [ ] Tamamlandı
-- Hedef: 18 Aralık
-- Branch: `ml/karar-agaci`
-- PR başlığı: `ml: karar agaci ve firmware kurallariyla karsilastirma`
-- **Gerekli:** T6; SULAMA kararı
-
-**Yapılacaklar**
-- `ml/karar_agaci.py`: `DecisionTreeClassifier(max_depth=3)`, tüm etiketli satırlarla, hedef `karar`.
-- Test doğruluğu değil kural karşılaştırması: ağacın kuralları ve kartın gönderdiği `durum` aynı satırlarda karışıklık matrisiyle karşılaştırılır. Döngü 2'deki `durum`'un 5 dk önceki eğimle hesaplandığı Notlar'a yazılır.
-- Ağacın çizimi PNG olarak (slayt için).
-
-**Bitti sayılır**
-- Çizim ve karışıklık matrisi dosyaya yazılıyor.
+- Başlık dosyası testi tüm satırlarda farksız geçiyor; dosya Edanur'a iletildi.
 
 ### T2 Web: durum kartı ve grafikler
 
@@ -111,7 +120,7 @@ Bu dosya Claude Code içindir. Kod PR'larının sırasını kişi kişi tanımla
 - **Gerekli:** T7'nin JSON dosyası
 
 **Yapılacaklar**
-- Son ölçümden ve sabit katsayılardan tahmini kalan saat
+- Son ölçümden (`toprak_yuzde`, `nem_egimi`) ve JSON'daki SULA eşiğinden tahmini kalan saat
 - Durum SULA ise kart "şimdi sula" gösterir
 
 **Bitti sayılır**
@@ -126,7 +135,7 @@ Bu dosya Claude Code içindir. Kod PR'larının sırasını kişi kişi tanımla
 
 **Yapılacaklar**
 - Tek komutla `ml/sonuclar.md`: veri envanteri (kullanılabilir saatler, boşluklar), T7'nin MAE tablosu, T8'in karışıklık matrisi, Edge Impulse doğruluğu (varsa, kullanıcıdan).
-- Sınırlamalar bölümü: tek kullanılabilir sarkma olayı, 4 günlük boşluk, taşınma ve toprak sensörünün yeniden takılması, ısıtıcı.
+- Sınırlamalar bölümü: tek kullanılabilir sarkma olayı, 4 günlük boşluk, taşınma ve toprak sensörünün yeniden takılması, ısıtıcı. Ağacın toprak eşiği %0 ile en düşük NORMAL değer arasındaki boşluğun ortasıdır, o aralıkta veri yok; test başarısı bu yüzden yüksek çıkar ve eşiğin doğruluğunu göstermez. Not olarak: 1 Ara 14:29'da toprak ~%7 iken bitki dikti, sarkma birkaç saat sonra geldi (eğitim verisi değil; sensör sonradan yeniden takıldı).
 
 **Bitti sayılır**
 - Özet tek komutla üretiliyor.
@@ -220,16 +229,16 @@ Kesildi: tüm veriyi CSV indirme düğmesi (eski T10; `veri_indir.py` zaten CSV 
 - Hedef: kod 19 Aralık; karta sunum sabahı E6 ile tek yükleme (Döngü 2 sunuma kadar sürüyor)
 - Branch: `sensor/yeni-esikler`
 - PR başlığı: `sensor: yeni esikler ve ertelenen duzeltmeler`
-- **Gerekli:** Tolga'dan `ESIK_SULA_YUZDE`, `ESIK_YAKINDA_YUZDE`, `ESIK_YAKINDA_SAAT` (T8 sonrası, 19 Aralık)
+- **Gerekli:** Tolga'dan kart için C başlık dosyası (T7: karar ağacı ve kalan saat hesabı), en geç 19 Aralık
 
 **Yapılacaklar**
-- `config.h`'de üç eşik
-- `durumBelirle`: eğim güncellenince `durum` ve `sulaEsigineSaat` yeniden hesaplanır (#3 incelemesi)
+- Başlık dosyası `include/`'a konur. `durumBelirle`: SULA / NORMAL ağaçtan gelir; ağaç NORMAL derken kalan saat `ESIK_YAKINDA_SAAT`'in (24) altındaysa YAKINDA_SULA. `ESIK_SULA_YUZDE` ve `ESIK_YAKINDA_YUZDE` kuralları ağaçla değişir.
+- `durumBelirle`: eğim güncellenince `durum` ve `sulaEsigineSaat` (kalan saat) yeniden hesaplanır (#3 incelemesi)
 - LCD satırları 16 karakteri aşmaz (#2 incelemesi)
 - `BLYNK_TOKEN` boşsa Blynk gönderimi atlanır (#2 incelemesi)
 
 **Bitti sayılır**
-- Yükleme kontrol listesi tamam; LCD yeni eşiklere göre doğru durumu gösteriyor.
+- Yükleme kontrol listesi tamam; LCD ağaca ve kalan saate göre doğru durumu gösteriyor.
 
 ### E6 İki kart: demo modu
 
@@ -263,7 +272,7 @@ Ayrıntı ve saatler `data/gozlem_gunlugu.csv`'de. Saatler +03.
   - **A parçası:** 5 Ara 14:51 – 7 Ara 18:26. Ölçümler ThingSpeak'te; Supabase'de sadece son 1,5 saat.
   - **Boşluk:** 7 Ara 18:26 – 11 Ara 19:56. T420 interneti paylaşmadı; iki karttan da veri yok, kamera da çekmedi.
   - 11 Ara 18:00'de düzenek dedenin katına taşındı, toprak sensörü yeniden takıldı. 11 Ara 19:56–21:54 kurulum ölçümleri geçersiz. A ve B'nin toprak yüzdeleri aynı ölçekte değil.
-  - **B parçası:** 11 Ara 21:54'ten sunuma kadar (Supabase ve ThingSpeak). İlk sarkma 12 Ara 00:45 (taşınmanın etkisi olabilir).
+  - **B parçası:** 11 Ara 21:54'ten sunuma kadar (Supabase ve ThingSpeak). Günlükte ilk sarkma 12 Ara 00:45 (taşınmanın etkisi olabilir); etiket başlangıcı sayılmaz (15 Aralık).
   - 13 Ara 21:24'ten itibaren ısıtıcı kullanılıyor; açma/kapama saatleri günlükte.
 - **Fotoğraflar:** SD'de 5 Ara 14:14'ten itibaren (7 Ara 23:30 – 11 Ara 20:23 arası kare yok); 5–7 Ara gece kareleri siyah. Supabase'e yükleme 11 Ara 20:24'te başladı; `fotograflar` id 1–32 test kareleri. Supabase'deki saatlik boşluklar yükleme hatası; o kareler SD'de. SD'nin tamamı Drive'da.
 
@@ -279,18 +288,22 @@ Ayrıntı ve saatler `data/gozlem_gunlugu.csv`'de. Saatler +03.
 - 13 Aralık: Döngü 2'de `durum` 5 dk önceki eğimle hesaplandı (`durumBelirle` gecikmesi); düzeltme E5'te.
 - 13 Aralık: Supabase'e yüklenemeyen kareler tekrar yüklenmez; ML ve timelapse SD kopyasını kullanır.
 - 14 Aralık: 12 Aralık'taki "oda ısıtılmayacak" kararı değişti. Isıtıcı her gün ~19:00'da kademe 2 (1800 W) ile açılır, 1–1,5 saat çalışır (Edanur).
+- 15 Aralık (Tolga ve Edanur): SULAMA modelde yok. 5 Ara 14:51 – 6 Ara 08:40 (sulamadan toparlanmaya) dışlanır.
+- 15 Aralık: `karar` etiketleri:
+  - SULA: Döngü 1 kuru dönem, ThingSpeak 4 Ara 16:45–21:37 ve 5 Ara 11:45–14:51. B'de fotoğrafla doğrulanan yeni bir sarkma olursa ondan sonrası da SULA.
+  - NORMAL: A (6 Ara 08:40 – 7 Ara 18:26) ve B (11 Ara 21:54 sonrası).
+- 15 Aralık: 12 Ara 00:45 `ilk_sarkma` etiket başlangıcı sayılmaz (taşınma günü, toprak %26, fotoğrafta sarkma yok). Günlükten silinmez; `ml/ayar.json`'da gerekçesiyle dışlanır.
+- 15 Aralık: YAKINDA_SULA sınıflandırıcının etiketi değil. T7'nin kalan saati (toprağın ağacın SULA eşiğine inmesine kalan süre) 24'ün altına inince YAKINDA_SULA (`ESIK_YAKINDA_SAAT` 24).
+- 15 Aralık: Asıl karar modeli T8'deki karar ağacı. Girdiler `toprak_yuzde`, `nem_egimi`, `vpd_kpa`, `isik_yuzde`; `class_weight=balanced`. Eğitim: 4 Ara kuru parça ve A. Test: 5 Ara kuru parça ve B. Ağaç toprak dışında bir değişkenle bölüyorsa raporlanır. Kartın kuralıyla karşılaştırma ek tablo olarak durur.
+- 15 Aralık: Ağaç ve kalan saat hesabı kart için C başlık dosyasına çevrilir. C çıktısının bilgisayarda sklearn ile tüm satırlarda aynı sonucu verdiği test edilir. Edanur'a 19 Aralık'a kadar teslim; 19 Aralık'ta en son B verisiyle yeniden üretilir.
+- 15 Aralık: Kartta `durumBelirle` SULA / NORMAL'i ağaçtan, YAKINDA_SULA'yı kalan saatten alır. Kartın "toprak ≤ %40 ise YAKINDA_SULA" kuralı kalkar (E5; Edanur'un önerisiyle aynı).
+- 15 Aralık: `nem_egimi` kartla aynı tanımla hesaplanır: son 6 saatteki ölçümlere en küçük kareler doğrusunun eğimi (%/saat); 1 saatten az veri varsa boş, o satır modele girmez. Kart ölçüm sırasını kullanır; bilgisayar gerçek zamanları kullanır, veri boşluğunda arayı atlamaz. İki kuru parçanın ilk saatleri (öncesinde veri yok, ~12'şer satır) bu yüzden modele girmez; SULA satırları 98'den ~74'e iner.
+- 15 Aralık: T7'nin toprak nemi tahmininde B zamana göre bölünür (ilk günler eğitim, son günler test) ve "değişmez" tahminiyle karşılaştırılır.
+- 15 Aralık: B'de sunumdan önce sulanırsa, 5 Ara'daki gibi sulamadan `toparlandi` gözlemine kadar dışlanır; sonrası NORMAL.
 
 ## Bekleyen kararlar
 
 Bir karara ihtiyaç duyarsan tahmin etme, sor.
 
-- **Eğitim/test ayrımı** (Tolga'nın önerisi, 13 Aralık; Edanur'un onayı bekleniyor): Döngüye göre test yapılamıyor; kullanılabilir tek sarkma olayı var. T7'de B parçası zamana göre bölünür ve "değişmez" tahminiyle karşılaştırılır; T8 test doğruluğu değil kural karşılaştırması olarak sunulur. Sınırlama sunumda açıkça söylenir.
-- **SULAMA modele girecek mi?** Öneri: girmez, sunumda tek olay olarak anlatılır. Sensörler SULAMA'yı NORMAL'den ayıramaz (ikisinde de toprak ıslak); 5–6 Ara için kullanılabilir kare az.
 - **T420'nin yeri:** Isıtıcı açıkken WiFi sinyali -82 dBm'den -92/-96 dBm'e düştü. T420'nin, ev WiFi'sini kaybetmeden kartlara yaklaştırılması değerlendirilecek.
-- `ESIK_YAKINDA_SAAT`: YAKINDA_SULA ilk sarkmadan kaç saat önce başlar? Edanur 1–2 saat, Tolga 6–12 saat önerdi; kartta şu an 24 saat. 1–2 saat döngü başına sadece 12–24 örnek verir.
-- `karar` tanımları (T6 ve T8 bunlara göre yazılır):
-  - SULA: ilk sarkmadan sulamaya kadar
-  - YAKINDA_SULA: ilk sarkmadan önceki `ESIK_YAKINDA_SAAT` saat
-  - SULAMA: sulamadan sonra bitki henüz toparlanmamışken (toprak ıslak, yaprak sarkmış)
-  - NORMAL: geri kalan
 - Rapor teslim tarihi ve formatı (hocaya sorulacak)

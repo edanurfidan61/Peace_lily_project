@@ -6,9 +6,11 @@ Bir barış çiçeğinin susuzluğunu izleyen ve sulama zamanını önceden söy
 
 ## Ne yapıyor
 
-- **Erken uyarı:** Toprak kurumaya başlayınca YAKINDA SULA, kuruyunca SULA der.
-- **Solma tahmini:** Lineer regresyonla bitkinin kaç saat sonra sarkacağını tahmin eder.
-- **Doğru karar:** Yaprak sarkmış ama toprak ıslaksa sulama gerekmediğini (SULAMA) karar ağacıyla ayırt eder.
+- **Erken uyarı:** Toprağın SULA eşiğine inmesine 24 saatten az kalınca YAKINDA SULA, eşiğin altına inince SULA der.
+- **Kalan saat:** Son 6 saatlik nem eğiminden toprağın SULA eşiğine kaç saat sonra ineceğini hesaplar. Lineer regresyon toprak nemini ileriye tahmin eder.
+- **Karar ağacı:** SULA / NORMAL kararını ve SULA eşiğini sensör verisinden öğrenir. Bilgisayarda eğitilir, karta C kodu olarak yüklenir.
+
+Yaprak sarkmış ama toprak ıslak durumu (SULAMA) modelde yoktur; 5 Aralık'taki sulamadan sonra bir kez görüldü ve tek olay olarak anlatılır.
 
 Durum LCD, RGB LED ve buzzer ile yerelde gösterilir; internet olmadan da çalışır. Veri buluta gönderilir ve web sayfasında canlı izlenir.
 
