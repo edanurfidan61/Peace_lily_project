@@ -1,6 +1,6 @@
 # Barış Çiçeği IoT
 
-Gömülü Sistem Tasarımı dersi için iki kişilik proje (Edanur, Tolga). Sunum 14 Aralık 2026 Pazartesi sabahı, yüz yüze.
+Gömülü Sistem Tasarımı dersi için iki kişilik proje (Edanur, Tolga). Sunum 21 Aralık 2026 Pazartesi, yüz yüze (14 Aralık'tan kaydı).
 
 Bir barış çiçeğinin susuzluğunu izleyen düzenek. Sensör kartı (ESP32) toprak nemi, hava sıcaklığı/nemi ve ışığı ölçer; durumu LCD, RGB LED ve buzzer ile gösterir, veriyi ThingSpeak, Supabase ve Blynk'e gönderir. Kamera kartı (ESP32-CAM) bitkinin fotoğrafını 7/24 çeker. Python betikleri veriyi indirip görüntü özellikleri, regresyon ve karar ağacı üretir; statik bir web sayfası canlı durumu gösterir.
 
@@ -43,11 +43,13 @@ Claude kartları, LCD'yi, LED'i ya da bitkiyi göremez. Derlenmesi bitti demek d
 - Firmware değişikliğinden sonra kodu derle (`pio run`), sonra dur. Karta yüklemeyi kullanıcı onaylamadan yapma.
 - "Bitti sayılır" maddesi fiziksel bir gözlem istiyorsa (LCD'de yazı, LED rengi, fotoğraftaki kağıdın rengi) kullanıcıdan seri ekran çıktısını, Supabase'deki satırı ya da gözlemi iste ve ona göre karar ver.
 - Her karta yükleme: önce mevcut commit'e tag (`git tag dongu2-oncesi` gibi), sonra yükleme, sonra kontrol: seri ekranda bir ölçüm, 5 dakika içinde Supabase ve ThingSpeak'te yeni satır, LCD doğru durumda. Kullanıcıya yüklemeyi gözlem günlüğüne `firmware_guncellendi` olarak yazmasını hatırlat.
-- **7–11 Aralık arasında (Döngü 2) firmware değiştirilmez.** İstenirse uyar ve dur.
+- **Döngü 2 boyunca (5 Aralık 14:51'den sunuma kadar) kartlara yükleme yapılmaz.** Değişiklikler commit'lenip PR'a girer; karta sunum sabahı demo moduyla birlikte tek seferde yüklenir (`IMPLEMENTATION_PLAN.md` > E5, E6). İstenirse uyar ve dur.
 
 ## Git akışı
 
-Commit, push ve PR'ı sen yaparsın; PR'ı diğer kişi inceler ve "Create a merge commit" ile birleştirir.
+Commit, push ve PR'ı sen yaparsın. PR'ı diğer kişi inceler ve GitHub'da Approve verir; sonra PR'ı açan kişi GitHub'da "Create a merge commit" ile birleştirir ve dalı siler. Birleştirmeyi ve dal silmeyi kişi GitHub'da kendisi yapar, sen yapmazsın (aşağıdaki yasak listesi senin içindir).
+
+- Üst üste açılmış PR'lar en üsttekinden başlanarak birleştirilir. Bir PR birleşmeden onun dalı silinmez; GitHub dalı silinen açık PR'ı kapatır.
 
 - **İzinli:** `git status`, `git diff`, `git log`, `git branch`, `git fetch`, `git switch`, `git pull --ff-only`, `git add <dosya>`, `git commit`, `git tag`, `git push -u origin <branch>`, `git push origin <tag>`, `gh pr create`, `gh pr view`.
 - **Yasak:** `main`'e doğrudan commit ya da push, force push, `reset --hard`, `rebase`, push edilmiş commit'i `--amend`, `--no-verify`, `gh pr merge`, branch silme, `git add -A` / `git add .`.
@@ -99,7 +101,7 @@ PR başlığı plandaki başlıktır. PR açıklaması:
 
 ## Komutlar
 
-PlatformIO varsayıldı; farklıysa bu bölümü güncelle.
+İki kart da PlatformIO kullanır.
 
 ```bash
 pio run -d firmware/sensor_kart                 # derle
@@ -120,19 +122,22 @@ python -m http.server -d web 8000               # web sayfasını yerelde aç
 
 1. **Sensör kartı bulutsuz da çalışır.** Ölçüm, durum hesabı ve LCD/LED/buzzer yerelde döner. HTTP istekleri kısa zaman aşımıyla yapılır, WiFi yokken döngüyü bloklamaz.
 2. **Kart sadece `durum` 0/1/2 gönderir** (NORMAL, YAKINDA_SULA, SULA). SULAMA kartta hesaplanmaz.
-3. **Kamera kartı sensör kartına bağlı değildir.** Gündüz/gece modunu Supabase'deki son `isik_yuzde`'den seçer (`ISIK_GECE_ESIK`, histerezis +5); veri yoksa ya da 15 dakikadan eskiyse saate göre (09:00–16:00 gündüz). Saati NTP'den alır (`<+03>-3`); saat yokken çekim yapmaz.
-4. **Supabase erişimi:** Kartlar ve web anon anahtarını kullanır. Anon sadece insert ve select yapabilir; update ve delete yok. `service_role` anahtarı sadece Tolga'nın betiklerinde, `.env`'de durur; karta ya da web'e girmez.
+3. **Kamera kartı sensör kartına bağlı değildir.** Gündüz/gece modunu Supabase'deki son `isik_yuzde`'den seçer (`ISIK_GECE_ESIK`, histerezis +5); sadece kendi `DEMO_MODU`'yla aynı `demo` değerindeki satırları okur. Veri yoksa ya da 15 dakikadan eskiyse saate göre seçer (09:00–16:00 gündüz). Gündüz ve gece 10 dakikada bir çeker. Saati NTP'den alır (`<+03>-3`); saat yokken çekim yapmaz. Her kare SD'ye yazılır; Supabase'e yüklenemeyen kare SD'de kalır. Sadece gece dosyalarının adında `_gece` eki vardır; mod `fotograflar.aydinlatma`'dadır.
+4. **Supabase erişimi:** Supabase projesini ve Blynk'i Edanur kurdu; Tolga'nın da erişimi var, şemanın kaydı `backend/schema.sql`'dedir. Kartlar ve web anon anahtarını kullanır. Anon sadece insert ve select yapabilir; update ve delete yok. `service_role` anahtarı sadece Tolga'nın betiklerinde, `.env`'de durur; karta ya da web'e girmez.
 5. **ML offline'dır.** Betikler `data/raw/`'dan okur. Web'deki "tahmini kalan saat" kartı regresyon katsayılarını sabit olarak kullanır.
+6. **Ağ:** İki kart bitkinin yanındaki eski dizüstünün (T420) mobil etkin noktasına bağlanır (192.168.137.x); T420 ev WiFi'sini paylaşır. T420 internetsiz kalınca iki kart da buluta veri gönderemez. Sensör kartı kesinti boyunca ölçümü saklamaz; bağlantı gelince sadece en son ölçümü gönderir.
 
 ## Veri kuralları (değişmez)
 
 - **Gözlemler silinmez ve değiştirilmez.** Bunlar modelin doğru cevabıdır. Yanlış satır varsa yeni bir satır ve not eklenir.
 - **Demo verisi ayrıdır.** `demo=true` ölçümler ve fotoğraflar grafiklere, timelapse'e, etiketlemeye ve modele girmez.
-- **Eğitim ve test ayrımı döngüye göredir.** Döngü 1 eğitim, Döngü 2 test. Rastgele bölme yok.
+- **Eğitim ve test ayrımı döngüye göre yapılamıyor.** Döngü 1'de sarkmadan önceki saatlerin verisi yok, Döngü 2'de 4 günlük boşluk var (`IMPLEMENTATION_PLAN.md` > Bilinen veri durumu). Geçerli ayrım `IMPLEMENTATION_PLAN.md` > Bekleyen kararlar'dadır. Rastgele bölme yok.
+- **Geçersiz satırlar veritabanından silinmez.** Gözlem günlüğünde geçersiz denen ölçüm ve fotoğraflar (kurulum ölçümleri, test kareleri) veri hazırlanırken dışlanır.
+- **Ortama yapılan her müdahale** (sulama, ısıtıcı, taşıma, sensöre ya da kameraya dokunma) gözlem günlüğüne saatiyle yazılır.
 - **Değer uydurulmaz.** Eşik ve kalibrasyon değerleri sadece `config.h`'de durur, koda sabit sayı olarak yazılmaz; değerleri `data/kalibrasyon.md`'den ya da kullanıcıdan alırsın. Test sonucu kodu çalıştırıp "beklenen" diye yazılmaz.
 - **Birim sütun adındadır:** `_yuzde` (%), `_kpa`, `nem_egimi` (%/saat, son 6 saat).
 - **Yaprak sıcaklığı yok.** MLX90614 arızalı çıktı (1 Aralık); `yaprak_sicaklik` ve `delta_t` şemada boş kalır, hiçbir hesapta, grafikte ya da modelde kullanılmaz. `vpd_kpa` hava sıcaklığı ve neminden hesaplanır.
-- **Zaman:** veritabanında `timestamptz`; kartlar NTP ile +03.
+- **Zaman:** veritabanında `timestamptz`; kartlar NTP ile +03. Supabase panelinde saatler UTC görünür (18:26 = 21:26).
 - **Git'e girmeyenler:** `secrets.h`, `.env`, `data/raw/`, etiket klasörleri. Yeni bir anahtar ya da ortam değişkeni `.env.example`'a (ya da örnek `secrets.h`'ye) eklenir. Anahtarlar WhatsApp grubunda paylaşılmaz.
 - Kod ve veritabanı adları Türkçe ve ASCII'dir (`olcumler`, `aydinlatma`, `toprak_yuzde`); ğ, ü, ş, ı, ö, ç kullanılmaz.
 
@@ -144,7 +149,7 @@ python -m http.server -d web 8000               # web sayfasını yerelde aç
 | Toprak nemi (HW-103) | VCC → GPIO 26, AO → GPIO 35 | Sadece ölçerken beslenir; açtıktan sonra ~200 ms bekle, sonra oku |
 | LDR | AO → GPIO 34 | 3V3 |
 | LCD (I2C) | SDA → 21, SCL → 22 | 0x27 ya da 0x3F, 5V (I2C hattının gerilimi kontrol edilecek); I2C'deki tek cihaz |
-| RGB LED (ortak katot) | R → 27, G → 32, B → 33 | 220 Ω |
+| RGB LED (ortak anot) | R → 27, G → 32, B → 33 | 220 Ω; uzun bacak 3V3'te, pin LOW iken renk yanar |
 | Buzzer | + → GPIO 25 | |
 
 MLX90614 arızalı olduğu için 1 Aralık'ta devreden çıkarıldı. Analog okumalar ADC1 pinlerindedir (34, 35); ADC2 WiFi açıkken çalışmaz. ESP32-CAM'de flaş GPIO4'tedir, SD kart 1-bit modda kalır.
