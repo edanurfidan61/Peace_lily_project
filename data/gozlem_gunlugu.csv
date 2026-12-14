@@ -50,3 +50,8 @@ zaman,olay,miktar_ml,aciklama,yazan
 2026-12-12T17:00+03:00,not,,"Kamera Supabase yüklemesi durdu (son kare 17:00, id 102), 19:51'de kendiliğinden yeniden başladı. Flaş çakıyordu, kareler SD'de olabilir",Edanur
 2026-12-13T10:40+03:00,not,,"Bitki hâlâ belirgin eğilmedi. Toprak 5 saatte %25,2-26,2 arası (gürültü), günde ~0,5-1 puan düşüyor (~14°C). Saat başı kamera kareleri eksik",Edanur
 2026-12-13T18:35+03:00,yer_degisti,,"Kamera kadrajı hafif kaydı. Saat yaklaşık",Edanur
+2026-12-13T21:24+03:00,not,,"Isıtıcı açıldı, kademe 1 (900 W)",Edanur
+2026-12-13T21:45+03:00,not,,"Isıtıcı kademe 2'ye (1800 W) alındı",Edanur
+2026-12-13T22:32+03:00,not,,"Isıtıcı kapatıldı",Edanur
+2026-12-14T18:54+03:00,not,,"Isıtıcı açıldı, kademe 2 (1800 W)",Edanur
+2026-12-14T18:54+03:00,not,,"12 Aralık'taki 'oda ısıtılmayacak' kararı değişti. Bundan sonra ısıtıcı her gün ~18:54–19:00'da kademe 2 (1800 W) ile açılıp 1–1,5 saat çalışacak.",Edanur
