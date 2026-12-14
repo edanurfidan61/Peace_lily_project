@@ -1,0 +1,84 @@
+{
+  "aciklama": "ml/veri_hazirla.py ayarları. Kararlar: IMPLEMENTATION_PLAN.md > Alınan kararlar (15 Aralık). Saatler +03, dakika hassasiyetinde. 'bas' dakikası dahildir. 'bit_dahil' true ise 'bit' dakikasının sonuna kadar dahil, false ise 'bit' dakikası hariç. 'bit' null ise sona kadar.",
+  "ayni_gonderim_sn": 60,
+  "nem_egimi": {
+    "pencere_saat": 6,
+    "en_az_saat": 1,
+    "aciklama": "Kartla aynı tanım: penceredeki ölçümlere en küçük kareler doğrusunun eğimi (%/saat). Pencerenin ilk ölçümüyle satırın kendisi arasında 1 saatten az varsa boş."
+  },
+  "parcalar": [
+    {
+      "ad": "kuru_4ara",
+      "karar": "SULA",
+      "bolum": "egitim",
+      "bas": "2026-12-04T16:45+03:00",
+      "bit": "2026-12-04T21:37+03:00",
+      "bit_dahil": true,
+      "gerekce": "Döngü 1 kuru dönem. ThingSpeak kaydı 16:45'te başladı, 21:37'de kesildi (21:37:44 son ölçüm, dahil)."
+    },
+    {
+      "ad": "kuru_5ara",
+      "karar": "SULA",
+      "bolum": "test",
+      "bas": "2026-12-05T11:45+03:00",
+      "bit": "2026-12-05T14:51+03:00",
+      "bit_dahil": false,
+      "bit_olayi": "sulama",
+      "gerekce": "Döngü 1 kuru dönem, sulamaya kadar. 14:51:14 ölçümü sulamadan sonra (toprak %61), hariç."
+    },
+    {
+      "ad": "A",
+      "karar": "NORMAL",
+      "bolum": "egitim",
+      "bas": "2026-12-06T08:40+03:00",
+      "bas_olayi": "toparlandi",
+      "bit": "2026-12-07T18:26+03:00",
+      "bit_dahil": true,
+      "gerekce": "Döngü 2 A parçası, toparlanmadan veri boşluğuna kadar (18:26:48 son ölçüm, dahil)."
+    },
+    {
+      "ad": "B",
+      "karar": "NORMAL",
+      "bolum": "test",
+      "bas": "2026-12-11T21:54+03:00",
+      "bit": null,
+      "gerekce": "Döngü 2 B parçası, kurulumdan sonra sunuma kadar (21:54:00 ilk geçerli ölçüm)."
+    }
+  ],
+  "b_sarkma": null,
+  "b_sarkma_aciklama": "B'de fotoğrafla doğrulanan yeni sarkmanın zamanı, ör. \"2026-12-18T10:20+03:00\". Ondan sonraki B satırları SULA. Olay günlüğe de ilk_sarkma olarak yazılır.",
+  "gecersiz_araliklar": [
+    {
+      "bas": "2026-12-11T19:56+03:00",
+      "bit": "2026-12-11T21:54+03:00",
+      "bit_dahil": false,
+      "gerekce": "Kurulum sırasında toprak ölçümleri geçersiz (%0 ve %100 değerleri; sensör yeniden takılıp oturuyordu).",
+      "kaynak": "gozlem_gunlugu 2026-12-11T19:56"
+    },
+    {
+      "bas": "2026-12-11T23:45+03:00",
+      "bit": "2026-12-11T23:46+03:00",
+      "bit_dahil": true,
+      "gerekce": "Toprak %43,9 tek ölçümlük sıçrama (öncesi ve sonrası ~%28); sensöre dokunulmuş olabilir. ThingSpeak 23:45:59, Supabase 23:46:01.",
+      "kaynak": "gozlem_gunlugu 2026-12-11T23:46"
+    }
+  ],
+  "etiket_disi_araliklar": [
+    {
+      "bas": "2026-12-05T14:51+03:00",
+      "bit": "2026-12-06T08:40+03:00",
+      "bit_dahil": false,
+      "gerekce": "SULAMA modelde yok: sulamadan toparlanmaya kadar dışlanır. Ölçümler geçerli, nem_egimi hesabında kullanılır."
+    }
+  ],
+  "etiket_baslangici_sayilmayan": [
+    {
+      "zaman": "2026-12-12T00:45+03:00",
+      "olay": "ilk_sarkma",
+      "gerekce": "Taşınma günü, toprak %26, fotoğrafta sarkma yok. Günlükten silinmez."
+    }
+  ],
+  "dht_sifir": {
+    "gerekce": "DHT22'nin tam 0.0 °C ve %0 okuması ölçülemedi sayılır; hava sıcaklığı, hava nemi ve VPD boş bırakılır, toprak ve ışık kalır (kart 5f2e569'dan beri aynısını yapar). Veride 4 Ara 17:26 ve 17:29 (PR #2 Notlar: ~17:29 DHT kablo sorunu) ve 7 Ara 18:10 (günlük, olcumler id 7)."
+  }
+}
