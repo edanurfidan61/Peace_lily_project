@@ -18,7 +18,7 @@ Bu dosya Claude Code içindir. Kod PR'larının sırasını kişi kişi tanımla
 
 ### T1 Veritabanı kaydı, veri indirme ve envanter
 
-- [ ] Tamamlandı
+- [x] Tamamlandı
 - Hedef: 15 Aralık
 - Branch: `backend/sema-veri-indir`
 - PR başlığı: `backend: sema kaydi, veri indirme ve envanter`
