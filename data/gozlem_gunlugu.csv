@@ -1,0 +1,57 @@
+zaman,olay,miktar_ml,aciklama,yazan
+2026-11-28T00:00+03:00,sulama,,"Döngü 1 öncesi son sulama. Tarih yaklaşık (27-28 Kas), saat ve miktar bilinmiyor; sistem kayıtta değildi",Edanur
+2026-12-01T14:29+03:00,not,,"Toprak ham 3890 (~%7), bitki dik, sarkma yok. Kalibrasyon: KURU 4095 / ISLAK 1286",Edanur
+2026-12-01T16:37+03:00,firmware_guncellendi,,"Sensör kartı: gün içinde birkaç yükleme (13:59 ve 14:52 kalibrasyon kodu, 16:13-16:36 MLX tanı programları); son hali 13bcc98, TEST_MODU 1",Claude Code
+2026-12-01T19:12+03:00,ilk_sarkma,,"16:47-19:12 arasında çok hafif sarkma (görülmedi, uyurken). Sulanmadı; sistem henüz kayıtta değildi",Edanur
+2026-12-01T23:02+03:00,firmware_guncellendi,,"Sensör kartı 1b16459 (dongu1-oncesi): LED/buzzer ayarı, MLX çıkarıldı, TEST_MODU 0. Öncesinde 22:11-22:16 gösterge test programı (repoda yok)",Claude Code
+2026-12-01T23:08+03:00,not,,"Sarkma belirginleşiyor (bitki artık eğilmeye başladı). Sulanmadı",Edanur
+2026-12-04T12:43+03:00,not,,"Bitki hâlâ sulanmadı: kendini eğmiş ama pörsümemiş. 1-3 Ara arası gözlem yok",Edanur
+2026-12-04T16:45+03:00,firmware_guncellendi,,"Sensör kartı: ThingSpeak anahtarı eklendi (kod 1b16459, sadece secrets.h değişti)",Claude Code
+2026-12-04T17:01+03:00,firmware_guncellendi,,"Sensör kartı 4acdc03: yerel web sayfası eklendi",Claude Code
+2026-12-04T21:27+03:00,not,,"Toprak kupkuru, sulanmadı (ertesi gün sulanacak)",Edanur
+2026-12-04T21:37+03:00,not,,"Sensör verisi kesildi (T420 etkin noktası). Boşluk 5 Ara ~11:45'e kadar",Edanur
+2026-12-05T11:54+03:00,firmware_guncellendi,,"Sensör kartı: WiFi dayanıklılık (1fe9ba1)",Claude Code
+2026-12-05T13:01+03:00,yer_degisti,,"Sensör kartı T420'ye taşındı; 12:49-13:01 veri boşluğu",Claude
+2026-12-05T13:30+03:00,firmware_guncellendi,,"Kamera kartı ilk kez yüklendi: kamera_kart 11b354b (WiFi dayanıklılık), SD çekim yok",Claude Code
+2026-12-05T13:34+03:00,yer_degisti,,"Kamera kablosu çıkarılırken tripod ayarı bozuldu, kadraj kaydı",Edanur
+2026-12-05T14:13+03:00,firmware_guncellendi,,"Kamera kartı ac5346f (kamera-sd-cekim): NTP saati ve SD'ye zamanlı gündüz/gece çekim, ilk kare 14:14. 14:03-14:09 yükleme denemeleri başarısız (GND/VCC ters bağlandı, kart ısındı)",Claude Code
+2026-12-05T14:15+03:00,yer_degisti,,"Kadraj yine bozuldu, yeniden ayarlandı",Edanur
+2026-12-05T14:30+03:00,tam_solma,,"Kamera karelerinde açıkça solmuş, yapraklar saksı kenarından sarkıyor (14:30-15:10). Gerçek başlangıç saati bilinmiyor",Claude (SD analizi)
+2026-12-05T14:51+03:00,sulama,400,"Döngü 1 biter, Döngü 2 başlar. 14:50 karesinden hemen sonra. Toprak hemen %61, 19:00 sonrası ~%38'de dengelendi",Edanur
+2026-12-05T16:00+03:00,not,,"Hâlâ sarkık ama bazı yapraklar hafifçe kalkmış (pembe kare, kontrast açılarak)",Claude (SD analizi)
+2026-12-05T16:50+03:00,yer_degisti,,"Kamera yerinden oynamış, kadraj değişti (16:50 civarı)",Claude (SD analizi)
+2026-12-05T17:10+03:00,not,,"Sol üst yapraklar ve çiçek sapı kalkıyor, sağ taraf hâlâ aşağıda: hafif sarkmış. 17:30 sonrası kareler kullanılamaz",Claude (SD analizi)
+2026-12-06T08:40+03:00,toparlandi,,"Tamamen dik, çiçek sapı yukarıda. Asıl toparlanma 5-6 Ara gecesi; gece kareleri siyah olduğu için tam saat bilinmiyor",Claude (SD analizi)
+2026-12-07T13:23+03:00,not,,"T420 kendiliğinden yeniden başladı, sensör verisi kesildi. 14:31'den sonra DNS sorunu yüzünden ThingSpeak boşluğu (telefon etkin noktasıyla düzeldi)",Edanur
+2026-12-07T13:37+03:00,not,,"Kamera kareleri belirgin aydınlandı (ayar ya da yükleme değişikliği olabilir, doğrulanmadı)",Claude (SD analizi)
+2026-12-07T16:30+03:00,not,,"6 Ara 17:00, 7 Ara 09:00 ve 16:30 karelerinde bitki dik, sarkma başlamamış",Claude (SD analizi)
+2026-12-07T17:00+03:00,firmware_guncellendi,,"Sensör kartı 3ffd302 (dongu2-oncesi): Supabase/Blynk + WiFi/watchdog. Kart söküp takıldı, veri boşluğu var. Saat yaklaşık (16:10-17:10 arası); Supabase'e ilk satır 17:45'te geldi",Claude Code
+2026-12-07T17:00+03:00,not,,"Kamera SD kartı çıkarıldı (SD'de son kare 17:00)",Claude
+2026-12-07T17:42+03:00,firmware_guncellendi,,"Sensör kartı e237677: WiFi taraması ve giriş reddi düzeltildi (yüklenirken commit edilmemişti). Saat ilk saatli ölçümden (17:43:35)",Claude Code
+2026-12-07T18:10+03:00,not,,"Bu ölçümde hava 0.0 °C / %0 hatalı (DHT, olcumler id 7); modele girmemeli",Claude Code
+2026-12-07T18:13+03:00,firmware_guncellendi,,"Sensör kartı 3a049d0 (dongu2-oncesi-2): bağlantı gelince kaçan gönderim yapılıyor",Claude Code
+2026-12-07T18:17+03:00,not,,"Oda ısıtılmıyor (sensör 11-13 °C), dışarıda kar yağıyor. DHT22 kablosu gevşiyordu, daha kısası takıldı",Edanur
+2026-12-07T18:26+03:00,firmware_guncellendi,,"Sensör kartı 5f2e569 (dongu2-oncesi-3): DHT 0.0 °C ve %0 okuması ölçülemedi sayılıyor",Claude Code
+2026-12-07T18:26+03:00,not,,"Supabase'e ölçüm gelmedi: son satır 7 Ara 18:26, sonraki 11 Ara 19:56 (97,5 saat). Fotoğraf da yok: 7 Ara 23:30 - 11 Ara 20:24. ThingSpeak'te ve SD kartta olup olmadığı kontrol edilecek",Claude Code (Supabase)
+2026-12-07T19:46+03:00,firmware_guncellendi,,"Kamera kartı c8b0b9d (kamera-dongu2-oncesi): bloklamayan WiFi ve watchdog, gece flaşı ve elle pozlama, gündüz/gece seçimi Supabase isik_yuzde ile, fotoğraflar Supabase'e, /test_gece ve /test_gunduz",Claude Code
+2026-12-07T20:11+03:00,firmware_guncellendi,,"Kamera kartı 10cf374 (kamera-dongu2-oncesi-2): tarama düşünce kayıtlı ağlar taramasız deneniyor. 11 Ara 23:13'e kadar kartta bu sürüm",Claude Code
+2026-12-07T20:13+03:00,not,,"Supabase fotograflar id 1-8 (20:13-23:30): 8 kare, bitki kadrajda değil (kamera dedenin katında WiFi testinde). Etiketlemede geçersiz",Claude Code (Supabase)
+2026-12-11T18:00+03:00,yer_degisti,,"Düzenek çatı katından dedenin katına taşındı: masa, pencere kenarı, sarı çarşaf, arkada karton, iki beyaz A4. Saksı altlığı ve çıta yok. Ara kat: üstteki ev ısıtıldığı için çatıdan sıcak, odada ısı kaynağı yok, kullanılmayan oda. Saat yaklaşık (18:16'dan önce)",Edanur
+2026-12-11T19:56+03:00,not,,"Kurulum sırasında toprak ölçümleri geçersiz (19:56-21:54, %0 ve %100 değerleri). %50'den %30'a iniş sensörün yeniden takıldıktan sonra oturması; 5 Ara 14:51'den beri sulama yok",Claude Code (Supabase)
+2026-12-11T20:24+03:00,not,,"Supabase fotograflar id 9-32 (11 Ara 20:24 - 12 Ara 00:30) kurulum ve kadraj ayarı sırasında çekildi: etiketlemede geçersiz",Claude Code (Supabase)
+2026-12-11T23:06+03:00,not,,"Komşunun merdiveninde sürekli yanan beyaz ışık var; gece bu ışıkla bitki görünüyor",Edanur
+2026-12-11T23:13+03:00,firmware_guncellendi,,"Kamera: GECE_KAZANC 15->30 (yüklenirken commit edilmemişti, sonra a754e54)",Claude Code
+2026-12-11T23:29+03:00,firmware_guncellendi,,"Kamera: GECE_CEKIM_DK 30->10 (yüklenirken commit edilmemişti)",Claude Code
+2026-12-11T23:31+03:00,not,,"SD'deki 23-31_gece karesi oda ışığı açıkken çekildi; gece etiketi yanlış",Claude Code
+2026-12-11T23:46+03:00,not,,"Toprak %43,9 tek ölçümlük sıçrama (öncesi ve sonrası ~%28): kamera T420'ye taşınırken sensöre dokunulmuş olabilir; geçersiz",Claude Code (Supabase)
+2026-12-12T00:45+03:00,ilk_sarkma,,"Sağdaki dış yapraklar biraz sarkmış, pörsüme yok. Toprak %26-27. Aynı gün taşındığı için sarkmada taşımanın da payı olabilir",Edanur
+2026-12-12T00:50+03:00,not,,"Kadraj ~00:30'da son haline getirildi. 00:50 ilk otomatik flaşlı gece karesi Supabase'e gitti (id 33, ışık %0)",Edanur
+2026-12-12T12:27+03:00,not,,"Hafif sarkma (dış yapraklar), solma yok. Toprak %25,8, hava nemi %56,8, 14,3°C. Karar: oda ısıtılmayacak, nem azaltılmayacak",Edanur
+2026-12-12T17:00+03:00,not,,"Kamera Supabase yüklemesi durdu (son kare 17:00, id 102), 19:51'de kendiliğinden yeniden başladı. Flaş çakıyordu, kareler SD'de olabilir",Edanur
+2026-12-13T10:40+03:00,not,,"Bitki hâlâ belirgin eğilmedi. Toprak 5 saatte %25,2-26,2 arası (gürültü), günde ~0,5-1 puan düşüyor (~14°C). Saat başı kamera kareleri eksik",Edanur
+2026-12-13T18:35+03:00,yer_degisti,,"Kamera kadrajı hafif kaydı. Saat yaklaşık",Edanur
+2026-12-13T21:24+03:00,not,,"Isıtıcı açıldı, kademe 1 (900 W)",Edanur
+2026-12-13T21:45+03:00,not,,"Isıtıcı kademe 2'ye (1800 W) alındı",Edanur
+2026-12-13T22:32+03:00,not,,"Isıtıcı kapatıldı",Edanur
+2026-12-14T18:54+03:00,not,,"Isıtıcı açıldı, kademe 2 (1800 W)",Edanur
+2026-12-14T18:54+03:00,not,,"12 Aralık'taki 'oda ısıtılmayacak' kararı değişti. Bundan sonra ısıtıcı her gün ~18:54–19:00'da kademe 2 (1800 W) ile açılıp 1–1,5 saat çalışacak.",Edanur
