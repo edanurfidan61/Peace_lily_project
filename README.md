@@ -17,7 +17,7 @@ Durum LCD, RGB LED ve buzzer ile yerelde gösterilir; internet olmadan da çalı
 | Kart | Parçalar |
 |---|---|
 | Sensör kartı (ESP32) | Toprak nemi (HW-103), DHT22, LDR, I2C LCD, RGB LED, buzzer |
-| Kamera kartı (ESP32-CAM) | OV2640 kamera, flaş LED, SD kart; gündüz 5 dk, gece 30 dk'da bir (flaşlı) fotoğraf |
+| Kamera kartı (ESP32-CAM) | OV2640 kamera, flaş LED, SD kart; gündüz ve gece 10 dk'da bir fotoğraf (gece flaşlı) |
 
 Pin bağlantıları `CLAUDE.md` > Donanım bölümünde.
 
@@ -68,4 +68,4 @@ Supabase ──► web/ (canlı izleme, gözlem formu)
 
 ## Geliştirme
 
-Her iş ayrı bir dalda yapılır, pull request açılır, diğer kişi inceleyip birleştirir. Commit mesajı `alan: ne yapıldı` biçiminde. Çalışma kuralları `CLAUDE.md`'de, PR sırası `IMPLEMENTATION_PLAN.md`'de.
+Her iş ayrı bir dalda yapılır ve pull request açılır. Diğer kişi inceleyip onaylar, PR'ı açan kişi birleştirir. Commit mesajı `alan: ne yapıldı` biçiminde. Çalışma kuralları `CLAUDE.md`'de, PR sırası `IMPLEMENTATION_PLAN.md`'de.
