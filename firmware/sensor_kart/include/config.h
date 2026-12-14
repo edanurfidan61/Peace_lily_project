@@ -60,9 +60,24 @@
 #define EGIM_PENCERE_OLCUM (int)(EGIM_PENCERE_SAAT * 3600 / BULUT_ARALIGI_SN)
 
 // ---------- Veri hedefleri (1: açık, 0: kapalı) ----------
-#define HEDEF_THINGSPEAK 1
-#define HEDEF_SUPABASE   0   // Tolga tabloyu açınca 1 yap
-#define HEDEF_BLYNK      0   // 2. hafta
+#define HEDEF_THINGSPEAK 1   // 0 olursa WiFi kurtarma çalışmaz (hata sayacı ThingSpeak sonucuna bakar)
+#define HEDEF_SUPABASE   1
+#define HEDEF_BLYNK      1
+#define BLYNK_SUNUCU     "sgp1.blynk.cloud"   // Blynk hesabının bölge sunucusu
+
+// ---------- Ağ dayanıklılığı (5 Aralık: etkin nokta kartı birkaç saat sonra düşürüyordu) ----------
+#define WIFI_CANLI_TUT_SN       45   // bağlıyken ağ geçidine küçük UDP paketi
+// 7 Aralık: etkin nokta kapanıp açılınca kart 5 dk bağlanmadı; yeniden bağlanma bloklamadan, kendi kodumuzla.
+#define WIFI_DENEME_ARALIK_SN     20   // bağlantı yokken bu kadar saniyede bir: disconnect, tarama, en güçlü kayıtlı ağ
+#define WIFI_BAGLANMA_BEKLEME_SN  15   // bir bağlanma denemesinin sonucu en fazla bu kadar beklenir (döngü durmaz)
+#define WIFI_KESME_BEKLEME_MS    500   // disconnect'ten sonra taramaya başlamadan önce (hemen taranınca tarama düşüyordu)
+#define WIFI_TARAMA_TEKRAR_SN      2   // tarama başarısız olursa bir sonraki deneme bu kadar saniye sonra
+#define WIFI_RESTART_DK            5   // bu kadar dakika bağlantı yoksa ESP.restart
+#define WIFI_RESTART_ARA_DK       30   // ikinci ve sonraki WiFi restartları: açılıştan en az bu kadar dakika sonra
+#define WDT_SN                    60   // donanım watchdog'u: loop bu kadar saniye takılırsa kart yeniden başlar
+// WiFi bağlı ama ThingSpeak'e ulaşılamıyorsa (internet yok):
+#define GONDERIM_HATA_LIMITI     3   // art arda bu kadar başarısız gönderimde WiFi yeniden başlar
+#define YENIDEN_BASLAMA_MIN_DK  60   // o da olmazsa ESP.restart, ama kart açıldıktan bu kadar dakika sonra
 
 // ---------- Yerel sayfa ----------
 // 1: aynı ağdaki telefon/bilgisayar kartın IP'sinden (ya da http://YEREL_AD.local) son ölçümü görür.
