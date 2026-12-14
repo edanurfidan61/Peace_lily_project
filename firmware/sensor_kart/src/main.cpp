@@ -8,13 +8,20 @@
 // İki zamanlayıcı var:
 //   yerel  (YEREL_ARALIK_SN): ölç, durumu belirle, LCD/LED/buzzer, sulama algıla. İnternet gerekmez.
 //   bulut  (BULUT_ARALIGI_SN): eğim tamponuna ekle, buluta gönder (WiFi varsa).
-// Ağ dayanıklılığı: modem uykusu kapalı, WIFI_CANLI_TUT_SN'de bir ağ geçidine küçük UDP paketi
-// (kopuksa yeniden bağlanma denemesi). ThingSpeak'e art arda GONDERIM_HATA_LIMITI kez ulaşılamazsa
-// WiFi yeniden başlatılır, o da olmazsa kart yeniden başlar (açılıştan YENIDEN_BASLAMA_MIN_DK sonra).
+// Ağ dayanıklılığı:
+//   - Modem uykusu kapalı, bağlıyken WIFI_CANLI_TUT_SN'de bir ağ geçidine küçük UDP paketi.
+//   - Çekirdeğin otomatik yeniden bağlanması kapalı (taramayı engelliyor, eski BSSID'yi arıyordu).
+//     wifiBakim() bağlantı yokken WIFI_DENEME_ARALIK_SN'de bir: disconnect, arka planda tarama,
+//     kayıtlı ağların en güçlüsüne BSSID/kanal sabitlemeden begin. Hiçbir adım loop'u bekletmez.
+//   - WIFI_RESTART_DK bağlantı yoksa ESP.restart; art arda ikinci ve sonrakiler açılıştan
+//     WIFI_RESTART_ARA_DK sonra (ağ hiç yoksa 5 dk'da bir yeniden başlamasın).
+//   - WiFi bağlı ama ThingSpeak'e art arda GONDERIM_HATA_LIMITI kez ulaşılamazsa WiFi yeniden
+//     başlatılır, o da olmazsa kart yeniden başlar (açılıştan YENIDEN_BASLAMA_MIN_DK sonra).
+//   - Donanım watchdog'u (WDT_SN): loop takılırsa kart yeniden başlar.
+//   - Eğim tamponu ve restart sayacı RTC belleğinde: ESP.restart/watchdog'dan sağ çıkar, fiş çekilince silinir.
 
 #include <Arduino.h>
 #include <WiFi.h>
-#include <WiFiMulti.h>
 #include <WiFiUdp.h>
 #include <WiFiClientSecure.h>
 #include <HTTPClient.h>
@@ -26,6 +33,7 @@
 #include <math.h>
 #include <time.h>
 #include <esp_system.h>
+#include <esp_task_wdt.h>
 
 #include "config.h"
 #if __has_include("secrets.h")
@@ -59,22 +67,48 @@ struct Olcum {
 DHT dht(PIN_DHT, DHT22);
 LiquidCrystal_I2C lcd(LCD_ADRES, 16, 2);
 bool lcdVar = false;
-WiFiMulti wifiMulti;
 WiFiUDP udp;
-int ardisikHata = 0;             // art arda başarısız gönderim (sadece WiFi yok ya da HTTP kodu < 0)
+int ardisikHata = 0;             // art arda başarısız gönderim (WiFi bağlıyken HTTP kodu < 0)
 unsigned long sonCanliTut = 0;
 WebServer sunucu(80);
 bool mdnsBasladi = false;
 
+// Kayıtlı ağlar (secrets.h)
+struct KayitliAg { const char *ad; const char *sifre; };
+const KayitliAg AGLAR[] = {{WIFI1_AD, WIFI1_SIFRE}, {WIFI2_AD, WIFI2_SIFRE}};
+const int AG_SAYISI = sizeof(AGLAR) / sizeof(AGLAR[0]);
+
+// Bloklamayan yeniden bağlanma durumu (wifiBakim)
+enum WifiAsama : uint8_t { WIFI_BEKLE, WIFI_KESILIYOR, WIFI_TARAMA, WIFI_BAGLANIYOR };
+WifiAsama wifiAsama = WIFI_BEKLE;
+int denenenIndeks = 0;                   // AGLAR içinde denenen ağ
+bool hizliTekrar = false;                // tarama düştüyse sonraki deneme WIFI_TARAMA_TEKRAR_SN sonra
+bool girisTekrarYapildi = false;         // etkin nokta girişi reddettiyse aynı denemede bir kez daha
+unsigned long girisTekrarZamani = 0;     // 0: bekleyen tekrar yok
+bool wifiBagliydi = false;               // loop'un son gördüğü durum
+unsigned long sonWifiBagli = 0;          // son bağlı görüldüğü an (ya da açılış)
+unsigned long wifiAsamaBaslangic = 0;    // tarama ya da bağlanma ne zaman başladı
+unsigned long sonWifiYokRaporu = 0;
+uint32_t wifiDenemeNo = 0;
+const char *denenenAg = "";
+volatile uint8_t sonKopmaSebebi = 0;     // olay görevinden yazılır
+volatile bool olayBagli = false;         // olay görevine göre IP alınmış mı
+
+// RTC belleği: ESP.restart, watchdog ve çökmeden sağ çıkar; fiş çekilince (POWERON) geçersiz sayılır.
+const uint32_t RTC_IMZA = 0xBC1C0000u + EGIM_PENCERE_OLCUM;
+RTC_NOINIT_ATTR uint32_t rtcImza;
+RTC_NOINIT_ATTR uint32_t wifiRestartSayisi;   // bağlanamadığı için art arda kaç kez yeniden başladı
+RTC_NOINIT_ATTR float nemTampon[EGIM_PENCERE_OLCUM];
+RTC_NOINIT_ATTR int tamponSayi, tamponIndeks;
+
 Olcum son;                       // en son yerel ölçüm
 char sonOlcumZamani[20] = "-";   // son yerel ölçümün saati (yerel sayfa için)
 int sonThingspeakKod = 0, sonSupabaseKod = 0;
-float nemTampon[EGIM_PENCERE_OLCUM];
-int tamponSayi = 0, tamponIndeks = 0;
 float sonEgim = NAN;
 float oncekiYerelNem = NAN;
 Durum oncekiDurum = NORMAL;
 unsigned long sonYerel = 0, sonBulut = 0, sonWifiDeneme = 0, sonHatirlatma = 0;
+bool bekleyenGonderim = false;   // gönderim zamanı WiFi yokken geldi; bağlantı gelince son ölçüm gönderilir
 unsigned long sulamaMesajiBitis = 0;   // "Tesekkurler" mesajı ve mavi LED ne zamana kadar
 bool ilkTur = true;
 
@@ -115,6 +149,13 @@ Olcum olc() {
 
   o.havaSicaklik = dht.readTemperature();
   o.havaNem = dht.readHumidity();
+  // 7 Aralık kararı (Edanur): DHT22 bazen tamamen sıfır veri döndürüyor ve sağlama toplamından geçiyor.
+  // Sıcaklık tam 0.0 ve nem tam %0 birlikte gelirse ölçülemedi (NaN) sayılır; bağıl nem %0 odada gerçek olamaz.
+  if (o.havaSicaklik == 0.0f && o.havaNem == 0.0f) {
+    Serial.println("DHT: 0.0C %0 geldi, olculemedi (NaN) sayildi");
+    o.havaSicaklik = NAN;
+    o.havaNem = NAN;
+  }
 
   o.isikHam = isikHamOku();
   float isik = 100.0f * o.isikHam / 4095.0f;
@@ -240,46 +281,224 @@ void lcdGuncelle() {
 // ================= Ağ =================
 String sayi(float v, int basamak = 2) { return isnan(v) ? String("null") : String(v, basamak); }
 
-// Bloklamayan bağlantı: en fazla 30 sn'de bir, kısa deneme. İnternet yoksa yerel işler sürer.
-bool wifiHazir(uint32_t zamanAsimiMs = 2000) {
-  if (WiFi.status() == WL_CONNECTED) return true;
-  if (sonWifiDeneme && millis() - sonWifiDeneme < 30000) return false;
-  sonWifiDeneme = millis();
-  if (wifiMulti.run(zamanAsimiMs) == WL_CONNECTED) {
-    Serial.printf("WiFi baglandi: %s  IP: %s\n", WiFi.SSID().c_str(), WiFi.localIP().toString().c_str());
-    configTzTime(SAAT_DILIMI, NTP_SUNUCU);
-#if YEREL_SAYFA
-    if (!mdnsBasladi && MDNS.begin(YEREL_AD)) {
-      MDNS.addService("http", "tcp", 80);
-      mdnsBasladi = true;
-    }
-    Serial.printf("Yerel sayfa: http://%s/  (ya da http://%s.local/)\n",
-                  WiFi.localIP().toString().c_str(), YEREL_AD);
-#endif
-    return true;
+bool wifiBagli() { return WiFi.status() == WL_CONNECTED; }
+
+// Kopma sebebinin Türkçe açıklaması (seri ekran için).
+const char *sebepAciklama(uint8_t s) {
+  switch (s) {
+    case 2: case 4:  return "etkin nokta hareketsizlikten atti";
+    case 3:          return "etkin nokta kapandi ya da karti atti";
+    case 8:          return "kart kendisi birakti";
+    case 15: case 204: return "el sikisma zaman asimi (sifre ya da zayif sinyal)";
+    case 200:        return "etkin noktanin sinyali kayboldu (kapandi ya da uzak)";
+    case 201:        return "etkin nokta gorunmuyor";
+    case 202:        return "kimlik dogrulama basarisiz (sifre?)";
+    case 203:        return "baglanma reddedildi";
+    default:         return "";
   }
-  Serial.println("WiFi yok, yerel calismaya devam.");
-  return false;
 }
 
-// Kopma sebebi: 2/4 etkin nokta hareketsizlikten attı, 8 kart kendisi bıraktı,
-// 200/201 etkin nokta görünmüyor (sorun bilgisayarda).
+// Olay görevinde çalışır: sadece kaydeder ve yazar, bağlanma işi wifiBakim()'de.
+// Bağlıyken gelen kopma yazılır; deneme sırasındaki sebepler deneme sonucuyla birlikte yazılır.
 void wifiOlay(WiFiEvent_t olay, WiFiEventInfo_t bilgi) {
-  if (olay == ARDUINO_EVENT_WIFI_STA_DISCONNECTED)
-    Serial.printf("WiFi koptu, sebep=%d\n", bilgi.wifi_sta_disconnected.reason);
-  else if (olay == ARDUINO_EVENT_WIFI_STA_GOT_IP)
-    Serial.printf("WiFi IP aldi: %s\n", WiFi.localIP().toString().c_str());
+  if (olay == ARDUINO_EVENT_WIFI_STA_DISCONNECTED) {
+    uint8_t s = bilgi.wifi_sta_disconnected.reason;
+    sonKopmaSebebi = s;
+    if (olayBagli)
+      Serial.printf("WiFi koptu, sebep=%d %s: %s\n", s, WiFi.disconnectReasonName((wifi_err_reason_t)s),
+                    sebepAciklama(s));
+    olayBagli = false;
+  } else if (olay == ARDUINO_EVENT_WIFI_STA_GOT_IP) {
+    olayBagli = true;
+  }
 }
 
 void wifiAyarla() {
   WiFi.mode(WIFI_STA);
-  WiFi.setSleep(false);         // modem uykusu kapalı: etkin nokta kartı sessiz sanıp atmasın
-  WiFi.setAutoReconnect(true);
+  WiFi.setSleep(false);          // modem uykusu kapalı: etkin nokta kartı sessiz sanıp atmasın
+  WiFi.setAutoReconnect(false);  // yeniden bağlanmayı wifiBakim() yapar (çekirdeğinki taramayı engelliyordu)
 }
 
-// Bağlıysa ağ geçidine 2 baytlık UDP paketi (9: discard portu, cevap beklenmez); kopuksa yeniden dene.
+void wifiBaglandi() {
+  Serial.printf("WiFi baglandi: '%s' rssi=%d IP=%s", WiFi.SSID().c_str(), WiFi.RSSI(),
+                WiFi.localIP().toString().c_str());
+  if (wifiDenemeNo) Serial.printf(" (deneme #%u, %lu sn)", wifiDenemeNo, (millis() - wifiAsamaBaslangic) / 1000);
+  Serial.println();
+  // İnternet çıkışı sorunlarını ayırt etmek için: etkin noktanın verdiği ağ geçidi ve DNS.
+  Serial.printf("Ag gecidi=%s DNS=%s\n", WiFi.gatewayIP().toString().c_str(), WiFi.dnsIP(0).toString().c_str());
+  wifiDenemeNo = 0;
+  wifiRestartSayisi = 0;
+  configTzTime(SAAT_DILIMI, NTP_SUNUCU);
+#if YEREL_SAYFA
+  if (!mdnsBasladi && MDNS.begin(YEREL_AD)) {
+    MDNS.addService("http", "tcp", 80);
+    mdnsBasladi = true;
+  }
+  Serial.printf("Yerel sayfa: http://%s/  (ya da http://%s.local/)\n",
+                WiFi.localIP().toString().c_str(), YEREL_AD);
+#endif
+}
+
+void wifiDenemeBitti(const char *sonuc, bool sebepYaz = false) {
+  uint8_t s = sonKopmaSebebi;
+  Serial.printf("WiFi deneme #%u '%s': %s", wifiDenemeNo, denenenAg, sonuc);
+  if (sebepYaz && s)
+    Serial.printf(" (sebep=%d %s %s)", s, WiFi.disconnectReasonName((wifi_err_reason_t)s), sebepAciklama(s));
+  Serial.println();
+  wifiAsama = WIFI_BEKLE;
+}
+
+// Her loop turunda çağrılır, hiçbir adımda beklemez.
+// Bağlantı yoksa WIFI_DENEME_ARALIK_SN'de bir: disconnect -> WIFI_KESME_BEKLEME_MS -> arka planda tarama
+// -> en güçlü kayıtlı ağa begin -> sonuç WIFI_BAGLANMA_BEKLEME_SN boyunca her turda kontrol edilir.
+// Tarama düşerse sonraki deneme WIFI_TARAMA_TEKRAR_SN sonra.
+void wifiBakim() {
+  unsigned long simdi = millis();
+
+  if (wifiBagli()) {
+    if (!wifiBagliydi) wifiBaglandi();
+    wifiBagliydi = true;
+    wifiAsama = WIFI_BEKLE;
+    sonWifiBagli = simdi;
+    return;
+  }
+  if (wifiBagliydi) {             // yeni koptu: hemen dene
+    wifiBagliydi = false;
+    sonWifiBagli = simdi;
+    sonWifiDeneme = 0;
+    sonWifiYokRaporu = simdi;
+    Serial.println("WiFi baglantisi yok, yeniden baglanma basliyor.");
+  }
+
+  switch (wifiAsama) {
+    case WIFI_BEKLE: {
+      unsigned long ara = hizliTekrar ? WIFI_TARAMA_TEKRAR_SN * 1000UL : WIFI_DENEME_ARALIK_SN * 1000UL;
+      if (sonWifiDeneme == 0 || simdi - sonWifiDeneme >= ara) {
+        sonWifiDeneme = simdi ? simdi : 1;
+        hizliTekrar = false;
+        wifiAsamaBaslangic = simdi;
+        wifiDenemeNo++;
+        denenenAg = "?";
+        WiFi.disconnect();                          // yarım kalmış bağlanmayı durdur, yoksa tarama başlamaz
+        wifiAsama = WIFI_KESILIYOR;                 // taramayı hemen başlatma, kesme bitmeden tarama düşüyor
+      }
+      break;
+    }
+
+    case WIFI_KESILIYOR:
+      if (simdi - wifiAsamaBaslangic >= WIFI_KESME_BEKLEME_MS) {
+        wifiAsamaBaslangic = simdi;
+        if (WiFi.scanNetworks(true) == WIFI_SCAN_FAILED) {   // arka planda tarama
+          wifiDenemeBitti("tarama baslatilamadi");
+          hizliTekrar = true;
+          sonWifiDeneme = simdi ? simdi : 1;
+        } else {
+          wifiAsama = WIFI_TARAMA;
+        }
+      }
+      break;
+
+    case WIFI_TARAMA: {
+      int16_t n = WiFi.scanComplete();
+      if (n == WIFI_SCAN_RUNNING) {
+        if (simdi - wifiAsamaBaslangic > 10000UL) { WiFi.scanDelete(); wifiDenemeBitti("tarama zaman asimi"); }
+        break;
+      }
+      if (n < 0) {
+        char m[48];
+        snprintf(m, sizeof(m), "tarama basarisiz, %d sn sonra tekrar", WIFI_TARAMA_TEKRAR_SN);
+        wifiDenemeBitti(m);
+        hizliTekrar = true;
+        sonWifiDeneme = simdi ? simdi : 1;
+        break;
+      }
+      int enIyi = -1;
+      int32_t enIyiRssi = INT32_MIN;
+      for (int i = 0; i < n; i++) {
+        String ad = WiFi.SSID(i);
+        for (int a = 0; a < AG_SAYISI; a++)
+          if (ad == AGLAR[a].ad && WiFi.RSSI(i) > enIyiRssi) { enIyi = a; enIyiRssi = WiFi.RSSI(i); }
+      }
+      WiFi.scanDelete();
+      if (enIyi < 0) {
+        char m[48];
+        snprintf(m, sizeof(m), "kayitli ag gorunmuyor (%d ag tarandi)", n);
+        wifiDenemeBitti(m);
+        break;
+      }
+      denenenIndeks = enIyi;
+      denenenAg = AGLAR[enIyi].ad;
+      Serial.printf("WiFi deneme #%u: '%s' rssi=%d, baglaniyor\n", wifiDenemeNo, denenenAg, enIyiRssi);
+      sonKopmaSebebi = 0;                               // bundan sonra gelen kopma bu denemeye ait
+      girisTekrarYapildi = false;
+      girisTekrarZamani = 0;
+      WiFi.begin(AGLAR[enIyi].ad, AGLAR[enIyi].sifre);  // BSSID ve kanal sabitlenmez
+      wifiAsamaBaslangic = simdi;
+      wifiAsama = WIFI_BAGLANIYOR;
+      break;
+    }
+
+    // WiFi.status() önceki denemeden kalan WL_NO_SSID_AVAIL'i sıfırlamadığı için
+    // başarısızlık begin'den sonra gelen kopma olayıyla anlaşılır.
+    // Sebep 8 (kart kendisi bıraktı) hiçbir zaman etkin noktanın reddi değildir, begin'in kendi
+    // kesmesinden ya da çekirdeğin ilk-bağlanma tekrarından gelir; sayılmaz, zaman aşımına bırakılır.
+    // Etkin nokta girişi reddederse (2, 15, 204; eski bağlantıyı hâlâ açık sandığında olur)
+    // aynı denemede 1 sn sonra, yeniden taramadan bir kez daha begin.
+    case WIFI_BAGLANIYOR: {
+      uint8_t s = sonKopmaSebebi;
+      if (girisTekrarZamani) {
+        if ((long)(simdi - girisTekrarZamani) >= 0) {
+          girisTekrarZamani = 0;
+          if (WiFi.status() != WL_IDLE_STATUS) {       // IDLE: çekirdeğin kendi tekrarı ilişkilendi, IP bekleniyor
+            sonKopmaSebebi = 0;
+            WiFi.begin(AGLAR[denenenIndeks].ad, AGLAR[denenenIndeks].sifre);
+          }
+        }
+      } else if (s && s != WIFI_REASON_ASSOC_LEAVE) {
+        if (!girisTekrarYapildi && (s == WIFI_REASON_AUTH_EXPIRE || s == WIFI_REASON_4WAY_HANDSHAKE_TIMEOUT ||
+                                    s == WIFI_REASON_HANDSHAKE_TIMEOUT)) {
+          girisTekrarYapildi = true;
+          girisTekrarZamani = (simdi + 1000UL) ? simdi + 1000UL : 1;
+          Serial.printf("WiFi deneme #%u: etkin nokta girisi reddetti (sebep=%d %s), 1 sn sonra ayni agla tekrar\n",
+                        wifiDenemeNo, s, WiFi.disconnectReasonName((wifi_err_reason_t)s));
+          sonKopmaSebebi = 0;
+        } else {
+          wifiDenemeBitti("basarisiz", true);
+        }
+      } else if (simdi - wifiAsamaBaslangic >= WIFI_BAGLANMA_BEKLEME_SN * 1000UL) {
+        char m[48];
+        snprintf(m, sizeof(m), "%d sn'de baglanamadi (durum=%d)", WIFI_BAGLANMA_BEKLEME_SN, (int)WiFi.status());
+        wifiDenemeBitti(m);
+      }
+      break;
+    }
+  }
+
+  // Bağlantısız geçen süre: dakikada bir rapor, WIFI_RESTART_DK dolunca yeniden başla.
+  unsigned long yok = simdi - sonWifiBagli;
+  bool restartIzinli = wifiRestartSayisi == 0 || simdi >= WIFI_RESTART_ARA_DK * 60000UL;
+  if (yok >= WIFI_RESTART_DK * 60000UL && restartIzinli) {
+    Serial.printf("WiFi %lu dk yok -> kart yeniden basliyor (art arda %u. WiFi restarti)\n", yok / 60000,
+                  wifiRestartSayisi + 1);
+    wifiRestartSayisi++;
+    delay(200);
+    ESP.restart();
+  }
+  if (simdi - sonWifiYokRaporu >= 60000UL) {
+    sonWifiYokRaporu = simdi;
+    Serial.printf("WiFi %lu dk %lu sn'dir yok", yok / 60000, (yok / 1000) % 60);
+    if (yok < WIFI_RESTART_DK * 60000UL)
+      Serial.printf(", %lu sn sonra restart", (WIFI_RESTART_DK * 60000UL - yok) / 1000);
+    else
+      Serial.printf(", restart %lu dk sonra (art arda restartlar arasi en az %d dk)",
+                    (WIFI_RESTART_ARA_DK * 60000UL - simdi) / 60000 + 1, WIFI_RESTART_ARA_DK);
+    Serial.println();
+  }
+}
+
+// Bağlıysa ağ geçidine 2 baytlık UDP paketi (9: discard portu, cevap beklenmez).
 void canliTut() {
-  if (WiFi.status() != WL_CONNECTED) { wifiHazir(); return; }
+  if (!wifiBagli()) return;
   udp.beginPacket(WiFi.gatewayIP(), 9);
   udp.write((const uint8_t *)"bc", 2);
   udp.endPacket();
@@ -299,10 +518,13 @@ void durumSatiri(int tsKod) {
 // gerçek bir üründe sunucu sertifikası doğrulanmalı.
 int httpsIstek(const String &yontem, const String &url, const String &govde, const char *icerikTuru,
                const String &ekBaslik1 = "", const String &ekDeger1 = "",
-               const String &ekBaslik2 = "", const String &ekDeger2 = "") {
+               const String &ekBaslik2 = "", const String &ekDeger2 = "", String *cevap = nullptr) {
+  esp_task_wdt_reset();          // en kötü durumda DNS + bağlanma 5 + TLS 10 + cevap 10 sn, ~50 sn < WDT_SN
   WiFiClientSecure istemci;
   istemci.setInsecure();
+  istemci.setHandshakeTimeout(10);  // varsayılan 120 sn, watchdog'u aşardı
   HTTPClient http;
+  http.setConnectTimeout(5000);
   http.setTimeout(10000);
   if (!http.begin(istemci, url)) return -1;
   if (icerikTuru) http.addHeader("Content-Type", icerikTuru);
@@ -310,12 +532,16 @@ int httpsIstek(const String &yontem, const String &url, const String &govde, con
   if (ekBaslik2.length()) http.addHeader(ekBaslik2, ekDeger2);
   int kod = http.sendRequest(yontem.c_str(), govde);
   if (kod < 200 || kod >= 300) Serial.printf("HTTP %d: %s\n", kod, http.getString().c_str());
+  else if (cevap) *cevap = http.getString();   // 2xx gövdesi sadece isteyene okunur
   http.end();
+  esp_task_wdt_reset();
   return kod;
 }
 
 // Alan sırası: 1 toprak, 2 hava sıcaklığı, 3 hava nemi, 4 ışık, 5 ve 6 boş (eskiden MLX), 7 VPD, 8 durum.
-// HTTP kodunu döndürür; < 0 bağlantı/zaman aşımı hatası, 0 gönderilmedi (anahtar yok).
+// HTTP kodunu döndürür; < 0 bağlantı/zaman aşımı hatası, 0 kayıt düşmedi (anahtar yok ya da ThingSpeak reddetti).
+// ThingSpeak kaydı almazsa (15 sn sınırı) HTTP 200 ile gövdede "0" döner; bu başarısız sayılır ama
+// ağ çalıştığı için gonderimSonucu()'ndaki hata sayacını artırmaz.
 int thingspeakGonder(const Olcum &o) {
   if (strlen(THINGSPEAK_YAZMA_ANAHTARI) == 0) { Serial.println("ThingSpeak: anahtar yok, atlandi"); return 0; }
   String g = "api_key=" + String(THINGSPEAK_YAZMA_ANAHTARI);
@@ -325,12 +551,22 @@ int thingspeakGonder(const Olcum &o) {
   if (!isnan(o.isikYuzde)) g += "&field4=" + sayi(o.isikYuzde, 1);
   if (!isnan(o.vpdKpa)) g += "&field7=" + sayi(o.vpdKpa, 3);
   g += "&field8=" + String((int)o.durum);
-  int kod = httpsIstek("POST", "https://api.thingspeak.com/update", g, "application/x-www-form-urlencoded");
+  String cevap;
+  int kod = httpsIstek("POST", "https://api.thingspeak.com/update", g, "application/x-www-form-urlencoded",
+                       "", "", "", "", &cevap);
+  cevap.trim();
+  if (kod >= 200 && kod < 300 && cevap == "0") {
+    Serial.println("ThingSpeak: reddedildi (cevap 0, 15 sn siniri?)");
+    kod = 0;
+  }
   sonThingspeakKod = kod;
   return kod;
 }
 
 // yaprak_sicaklik ve delta_t gönderilmez; şemada boş (null) kalır.
+// Ölçülemeyen değer (NaN) "null" olarak gider (sayi()).
+// Sadece apikey başlığı: publishable anahtar JWT değildir, Authorization: Bearer ile gönderilmez.
+// Prefer: return=minimal -> sunucu eklenen satırı geri göndermez (201, gövde boş).
 void supabaseGonder(const Olcum &o) {
   if (strlen(SUPABASE_ANON_ANAHTAR) == 0) { Serial.println("Supabase: anahtar yok, atlandi"); return; }
   String j = "{";
@@ -348,28 +584,40 @@ void supabaseGonder(const Olcum &o) {
   j += "}";
   int kod = httpsIstek("POST", String(SUPABASE_URL) + "/rest/v1/olcumler", j, "application/json",
                        "apikey", SUPABASE_ANON_ANAHTAR,
-                       "Authorization", String("Bearer ") + SUPABASE_ANON_ANAHTAR);
+                       "Prefer", "return=minimal");
   sonSupabaseKod = kod;
   Serial.printf("Supabase: %d\n", kod);
 }
 
-// Blynk HTTP API. Sanal pinler: V0 toprak, V1 hava sıcaklığı, V2 hava nemi,
-// V3 ışık, V4 ve V5 boş (eskiden MLX), V6 durum.
+// Blynk HTTP API (BLYNK_SUNUCU). Sanal pinler: V0 toprak, V1 hava sıcaklığı, V2 hava nemi,
+// V3 ışık, V4 VPD (kPa), V5 boş, V6 durum.
 // Olay kodları ("yakinda_sula", "sula", "sulandi") Blynk şablonunda tanımlanmalı.
 void blynkOlay(const char *kod) {
-  String e = "https://blynk.cloud/external/api/logEvent?token=" + String(BLYNK_TOKEN) + "&code=" + kod;
+  String e = "https://" BLYNK_SUNUCU "/external/api/logEvent?token=" + String(BLYNK_TOKEN) + "&code=" + kod;
   Serial.printf("Blynk olay %s: %d\n", kod, httpsIstek("GET", e, "", nullptr));
 }
 
+// Ölçülemeyen değer (NaN) Blynk'e gönderilmez; "null" sayısal datastream'de hata verir, pin eski değerde kalır.
+void blynkPin(String &u, int pin, float v, int basamak) {
+  if (!isnan(v)) u += "&V" + String(pin) + "=" + String(v, basamak);
+}
+
 void blynkGonder(const Olcum &o) {
-  String u = "https://blynk.cloud/external/api/batch/update?token=" + String(BLYNK_TOKEN);
-  u += "&V0=" + sayi(o.toprakYuzde, 1) + "&V1=" + sayi(o.havaSicaklik) + "&V2=" + sayi(o.havaNem, 1);
-  u += "&V3=" + sayi(o.isikYuzde, 1) + "&V6=" + String((int)o.durum);
+  String u = "https://" BLYNK_SUNUCU "/external/api/batch/update?token=" + String(BLYNK_TOKEN);
+  blynkPin(u, 0, o.toprakYuzde, 1);
+  blynkPin(u, 1, o.havaSicaklik, 2);
+  blynkPin(u, 2, o.havaNem, 1);
+  blynkPin(u, 3, o.isikYuzde, 1);
+  blynkPin(u, 4, o.vpdKpa, 2);
+  u += "&V6=" + String((int)o.durum);
   Serial.printf("Blynk: %d\n", httpsIstek("GET", u, "", nullptr));
 }
 
-// Başarısız sayılan: WiFi yok ya da ThingSpeak'e ulaşılamadı (kod < 0). 4xx/5xx sayılmaz, ağ çalışıyordur.
-void gonderimSonucu(bool gitti, const Olcum &o) {
+// WiFi bağlıyken ThingSpeak'e ulaşılamadıysa (kod < 0) başarısız sayılır; 4xx/5xx sayılmaz, ağ çalışıyordur.
+// WiFi hiç yoksa sayılmaz, onu wifiBakim() (WIFI_RESTART_DK) halleder.
+// LIMIT'e ulaşınca WiFi kesilir, wifiBakim() bloklamadan yeniden bağlar. Bir sonraki gönderim de
+// başarısızsa kart yeniden başlar (açılıştan YENIDEN_BASLAMA_MIN_DK sonra).
+void gonderimSonucu(bool gitti) {
   if (gitti) {
     if (ardisikHata) Serial.println("Gonderim duzeldi.");
     ardisikHata = 0;
@@ -378,36 +626,31 @@ void gonderimSonucu(bool gitti, const Olcum &o) {
   ardisikHata++;
   if (ardisikHata < GONDERIM_HATA_LIMITI) return;
 
-  Serial.printf("Gonderim %d kez basarisiz -> WiFi yeniden baslatiliyor\n", ardisikHata);
-  WiFi.disconnect(true);
-  delay(1000);
-  wifiAyarla();
-  sonWifiDeneme = 0;
-  if (wifiHazir(15000)) {
-    int kod = HEDEF_THINGSPEAK ? thingspeakGonder(o) : 0;
-    durumSatiri(kod);
-    if (kod >= 0) { Serial.println("WiFi yeniden baslatma ise yaradi."); ardisikHata = 0; return; }
-  }
-  if (millis() >= YENIDEN_BASLAMA_MIN_DK * 60000UL) {
-    Serial.println("Olmadi -> kart yeniden basliyor (ESP.restart)");
+  if (ardisikHata > GONDERIM_HATA_LIMITI && millis() >= YENIDEN_BASLAMA_MIN_DK * 60000UL) {
+    Serial.printf("Gonderim %d kez basarisiz, WiFi yeniden baslatma ise yaramadi -> ESP.restart\n", ardisikHata);
     delay(200);
     ESP.restart();
   }
-  Serial.printf("Kart %d dk once acildi, ESP.restart ertelendi.\n", YENIDEN_BASLAMA_MIN_DK);
+  Serial.printf("Gonderim %d kez basarisiz (WiFi bagli, internet yok?) -> WiFi yeniden baslatiliyor\n", ardisikHata);
+  if (ardisikHata > GONDERIM_HATA_LIMITI)
+    Serial.printf("Kart %d dk once acildi, ESP.restart ertelendi.\n", YENIDEN_BASLAMA_MIN_DK);
+  WiFi.disconnect();
+  sonCanliTut = millis();   // kesilen bağlantıya UDP göndermeye çalışmasın
 }
 
 void bulutaGonder(Olcum o) {
-  if (!wifiHazir()) {
+  if (!wifiBagli()) {
     durumSatiri(0);
-    gonderimSonucu(false, o);
+    bekleyenGonderim = true;
     return;
   }
+  bekleyenGonderim = false;
   o.rssi = WiFi.RSSI();
   int tsKod = HEDEF_THINGSPEAK ? thingspeakGonder(o) : 0;
   if (HEDEF_SUPABASE) supabaseGonder(o);
   if (HEDEF_BLYNK) blynkGonder(o);
   durumSatiri(tsKod);
-  gonderimSonucu(tsKod >= 0, o);
+  gonderimSonucu(tsKod >= 0);
 }
 
 // ================= Yerel sayfa =================
@@ -524,14 +767,14 @@ void yerelTur() {
     ledGuncelle();
     sesSulandi();
 #if !TEST_MODU
-    if (HEDEF_BLYNK && wifiHazir()) blynkOlay("sulandi");
+    if (HEDEF_BLYNK && wifiBagli()) blynkOlay("sulandi");
     sonBulut = 0;  // grafikte sıçrama hemen görünsün diye hemen gönder
 #endif
   } else if (son.durum != oncekiDurum && !ilkTur) {
     if (son.durum == YAKINDA_SULA) sesYakindaSula();
     if (son.durum == SULA) { sesSula(); sonHatirlatma = millis(); }
 #if !TEST_MODU
-    if (HEDEF_BLYNK && son.durum != NORMAL && wifiHazir())
+    if (HEDEF_BLYNK && son.durum != NORMAL && wifiBagli())
       blynkOlay(son.durum == SULA ? "sula" : "yakinda_sula");
 #endif
   } else if (son.durum == SULA && millis() - sonHatirlatma >= SULA_HATIRLATMA_DK * 60000UL) {
@@ -562,6 +805,24 @@ void setup() {
   esp_reset_reason_t sebep = esp_reset_reason();
   Serial.println("\nBaris Cicegi sensor karti basliyor");
   Serial.printf("Acilis sebebi: %s (%d)\n", acilisSebebi(sebep), (int)sebep);
+
+  // Donanım watchdog'u: loop WDT_SN boyunca beslenmezse kart yeniden başlar.
+  esp_task_wdt_init(WDT_SN, true);
+  esp_task_wdt_add(NULL);
+
+  // RTC belleği: fiş çekildiyse (POWERON) ya da imza tutmuyorsa sıfırla, değilse eğim tamponu korunur.
+  bool rtcGecerli = sebep != ESP_RST_POWERON && rtcImza == RTC_IMZA && tamponSayi >= 0 &&
+                    tamponSayi <= EGIM_PENCERE_OLCUM && tamponIndeks >= 0 && tamponIndeks < EGIM_PENCERE_OLCUM;
+  if (!rtcGecerli) {
+    rtcImza = RTC_IMZA;
+    wifiRestartSayisi = 0;
+    tamponSayi = 0;
+    tamponIndeks = 0;
+  } else {
+    sonEgim = nemEgimiHesapla();
+    Serial.printf("RTC: egim tamponu korundu (%d olcum, egim=%.2f %%/sa), art arda WiFi restarti=%u\n",
+                  tamponSayi, sonEgim, wifiRestartSayisi);
+  }
 
   pinMode(PIN_TOPRAK_VCC, OUTPUT);
   digitalWrite(PIN_TOPRAK_VCC, LOW);
@@ -602,18 +863,17 @@ void setup() {
 #if !TEST_MODU
   WiFi.onEvent(wifiOlay);
   wifiAyarla();
-  wifiMulti.addAP(WIFI1_AD, WIFI1_SIFRE);
-  wifiMulti.addAP(WIFI2_AD, WIFI2_SIFRE);
 #if YEREL_SAYFA
   sunucu.on("/", yerelSayfa);
   sunucu.on("/veri", yerelVeri);
   sunucu.begin();
 #endif
-  wifiHazir();
+  // Bağlanma loop'ta wifiBakim() ile, bloklamadan.
 #endif
 }
 
 void loop() {
+  esp_task_wdt_reset();
 #if TEST_MODU
   yerelTur();
   lcdGuncelle();
@@ -631,6 +891,16 @@ void loop() {
     sonEgim = nemEgimiHesapla();
     son.nemEgimi = sonEgim;
     bulutaGonder(son);
+  }
+  wifiBakim();
+  // Kaçan gönderim: bağlantı gelince son ölçümü hemen gönder. Eğim tamponuna tekrar eklenmez.
+  // Bir sonraki düzenli gönderime 15 sn'den az kaldıysa (ThingSpeak sınırı) onu bekle.
+  if (bekleyenGonderim && wifiBagli()) {
+    bekleyenGonderim = false;
+    if (BULUT_ARALIGI_SN * 1000UL - (millis() - sonBulut) > 15000UL) {
+      Serial.println("Baglanti geldi, kacan gonderim yapiliyor.");
+      bulutaGonder(son);
+    }
   }
   if (millis() - sonCanliTut >= WIFI_CANLI_TUT_SN * 1000UL) {
     sonCanliTut = millis();
