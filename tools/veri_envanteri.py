@@ -2,8 +2,8 @@
 
 Önce: python tools/veri_indir.py
 
-Kaynaklar: thingspeak, supabase_olcum, supabase_foto, sd_foto. demo=true satırlar sayılmaz.
-Fotoğrafların zamanı dosya adından (çekim anı) alınır.
+Kaynaklar: thingspeak, supabase_olcum, supabase_foto, sd_foto. demo=true satırlar ve 0 baytlık SD
+dosyaları sayılmaz. Fotoğrafların zamanı dosya adından (çekim anı) alınır.
 
 Çıktılar:
   data/raw/envanter.csv    her saat (+03) için kaynak başına kayıt sayısı; 0 = o saatte veri yok
@@ -71,7 +71,10 @@ def kaynaklari_oku():
     if (df := oku("fotograflar.csv")) is not None:
         k["supabase_foto"] = kare_zamani(demo_disi(df, "fotograflar")["dosya_yolu"])
     if (df := oku("sd_kareler.csv")) is not None:
-        k["sd_foto"] = zamana(df["zaman"])
+        bos = df["boyut_bayt"] == 0  # yazılamamış kare (ör. 7 Ara 22:29), kare sayılmaz
+        if bos.any():
+            print(f"sd_kareler: 0 baytlık {int(bos.sum())} dosya sayılmadı")
+        k["sd_foto"] = zamana(df.loc[~bos, "zaman"])
 
     temiz = {}
     for ad, z in k.items():
