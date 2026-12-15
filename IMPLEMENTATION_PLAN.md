@@ -58,7 +58,7 @@ Bu dosya Claude Code içindir. Kod PR'larının sırasını kişi kişi tanımla
 
 ### T8 ML: karar ağacı
 
-- [ ] Tamamlandı
+- [x] Tamamlandı
 - Hedef: 17 Aralık
 - Branch: `ml/karar-agaci`
 - PR başlığı: `ml: karar agaci ve kart kuraliyla karsilastirma`
@@ -71,9 +71,11 @@ Bu dosya Claude Code içindir. Kod PR'larının sırasını kişi kişi tanımla
 - Ağaç `toprak_yuzde` dışında bir değişkenle bölüyorsa çıktıda ve PR'da açıkça yazılır. Bölme dönem farkını izliyorsa (A'da VPD eksik = NORMAL, kuru parçada eğim 0 = SULA gibi) bu raporlanır, o girdi çıkarılır ve ağaç yeniden eğitilir. Karar toprağa dayanmalı.
 - SULA eşiği: ağacın SULA'yı ayırdığı `toprak_yuzde` değeri. Birden fazla toprak bölmesi varsa hangisinin eşik olduğu kullanıcıya sorulur.
 - Ek tablo: kartın gönderdiği `durum` ile `karar` aynı satırlarda karışıklık matrisiyle karşılaştırılır. Döngü 2'deki `durum`'un 5 dk önceki eğimle hesaplandığı Notlar'a yazılır.
-- Ağaç ve SULA eşiği JSON olarak (T7 ve web için), ağacın çizimi PNG olarak (slayt için).
+- Karta gidecek son model: değerlendirme zamana göre bölmeyle kalır; C başlık dosyası için ağaç tüm etiketli veriyle (B dahil) ayrıca eğitilir. Kalan saat, web ve kart bu son modelin eşiğini kullanır.
+- Son modelin ağacı ve SULA eşiği JSON olarak (T7 ve web için), iki modelin çizimi PNG olarak (slayt için).
+- Rapor (`ml/cikti/karar_agaci_rapor.md`): iki modelin toprak eşiği ve eğitimdeki en düşük NORMAL değer; B'nin son değeri, son 48 saatteki eğimi ve bu eğimle her eşiğe iniş tarihi.
 - PR Notlar'ına: ağacın toprak eşiği %0 ile en düşük NORMAL değer arasındaki boşluğun ortasıdır; o aralıkta veri yok. Test başarısı bu yüzden yüksek çıkar, eşiğin doğruluğunu göstermez. Eşik yorumlanırken not olarak: günlükte 1 Ara 14:29'da toprak ~%7 iken bitki dikti, sarkma birkaç saat sonra geldi (eğitim verisi değil; sensör sonradan yeniden takıldı).
-- 19 Aralık'ta ağaç en son B verisiyle yeniden üretilir (T7'deki başlık dosyasıyla birlikte).
+- Son model tüm etiketli veriyle (B dahil, en son veri) yeniden eğitilir: 19 Aralık prova, son eğitim 20 Aralık akşamı (T7'deki başlık dosyasıyla birlikte). Bitki 20'sinde sarkarsa kart bu güncel modelle gider.
 
 **Bitti sayılır**
 - Tek komutla test karışıklık matrisi, kart karşılaştırma tablosu, JSON ve PNG dosyaya yazılıyor.
@@ -81,15 +83,15 @@ Bu dosya Claude Code içindir. Kod PR'larının sırasını kişi kişi tanımla
 ### T7 ML: kalan saat, toprak nemi tahmini ve kart için başlık dosyası
 
 - [ ] Tamamlandı
-- Hedef: 18 Aralık (başlık dosyası Edanur'a en geç 19 Aralık)
+- Hedef: 18 Aralık (başlık dosyası: 19 Aralık prova, son hali 20 Aralık akşamı Edanur'a)
 - Branch: `ml/regresyon`
 - PR başlığı: `ml: kalan saat, toprak nemi tahmini ve kart basligi`
 - **Gerekli:** T8 (ağaç ve SULA eşiği)
 
 **Yapılacaklar**
-- Kalan saat: son 6 saatlik nem eğimini ağacın SULA eşiğine kadar uzatır (toprağın eşiğe inmesine kalan saat). Kalan saat `ESIK_YAKINDA_SAAT`'in (24) altına inince YAKINDA_SULA. Hesap kartın bugünkü `sulaEsigineSaat` hesabıyla aynı biçimde yapılır.
+- Kalan saat: son 6 saatlik nem eğimini son modelin (T8, tüm etiketli veri) SULA eşiğine kadar uzatır (toprağın eşiğe inmesine kalan saat). Kalan saat `ESIK_YAKINDA_SAAT`'in (24) altına inince YAKINDA_SULA. Hesap kartın bugünkü `sulaEsigineSaat` hesabıyla aynı biçimde yapılır.
 - Toprak nemi tahmini: B parçası zamana göre bölünür (ilk günler eğitim, son günler test). Lineer regresyon `toprak_yuzde`'yi ufuk kadar ileriye tahmin eder (girdiler `toprak_yuzde`, `nem_egimi`, `vpd_kpa`, `isik_yuzde`, `isitici`; ufuk parametre, varsayılan 24 saat). "Değişmez" tahminiyle karşılaştırılır; ölçü MAE (puan).
-- Kart için C başlık dosyası: ağaç ve kalan saat hesabı. Eksik değerler (`NAN`) sklearn'ün ağacıyla aynı dala gider. Bilgisayarda bir C derleyicisiyle derlenir ve tüm satırlarda, boş girdili satırlar dahil, sklearn'ün ağacı ve Python'daki kalan saatle aynı sonucu verdiği test edilir. Edanur'a en geç 19 Aralık'ta teslim (E5). 19 Aralık'ta ağaç ve başlık dosyası en son B verisiyle yeniden üretilir ve test yeniden çalıştırılır; teslim edilen dosya bu son haldir.
+- Kart için C başlık dosyası: son model (T8'in tüm etiketli veriyle eğittiği ağaç) ve kalan saat hesabı. Eksik değerler (`NAN`) sklearn'ün ağacıyla aynı dala gider. Bilgisayarda bir C derleyicisiyle derlenir ve tüm satırlarda, boş girdili satırlar dahil, sklearn'ün ağacı ve Python'daki kalan saatle aynı sonucu verdiği test edilir. 19 Aralık prova: son model en son veriyle yeniden eğitilir, başlık dosyası üretilir, test çalıştırılır ve dosya Edanur'a verilir (E5 kodu bununla denenir). 20 Aralık akşamı aynısı son kez yapılır; karta sunum sabahı yüklenen dosya bu son haldir. Bitki 20'sinde sarkarsa kart bu güncel modelle gider.
 - SULA eşiği ve regresyon katsayıları web için JSON.
 
 **Bitti sayılır**
@@ -230,7 +232,7 @@ Kesildi: tüm veriyi CSV indirme düğmesi (eski T10; `veri_indir.py` zaten CSV 
 - Hedef: kod 19 Aralık; karta sunum sabahı E6 ile tek yükleme (Döngü 2 sunuma kadar sürüyor)
 - Branch: `sensor/yeni-esikler`
 - PR başlığı: `sensor: yeni esikler ve ertelenen duzeltmeler`
-- **Gerekli:** Tolga'dan kart için C başlık dosyası (T7: karar ağacı ve kalan saat hesabı), en geç 19 Aralık
+- **Gerekli:** Tolga'dan kart için C başlık dosyası (T7: karar ağacı ve kalan saat hesabı): 19 Aralık prova, son hali 20 Aralık akşamı
 
 **Yapılacaklar**
 - Başlık dosyası `include/`'a konur. `durumBelirle`: SULA / NORMAL ağaçtan gelir; ağaç NORMAL derken kalan saat `ESIK_YAKINDA_SAAT`'in (24) altındaysa YAKINDA_SULA. `ESIK_SULA_YUZDE` ve `ESIK_YAKINDA_YUZDE` kuralları ağaçla değişir.
@@ -296,9 +298,10 @@ Ayrıntı ve saatler `data/gozlem_gunlugu.csv`'de. Saatler +03.
 - 15 Aralık: 12 Ara 00:45 `ilk_sarkma` etiket başlangıcı sayılmaz (taşınma günü, toprak %26, fotoğrafta sarkma yok). Günlükten silinmez; `ml/ayar.json`'da gerekçesiyle dışlanır.
 - 15 Aralık: YAKINDA_SULA sınıflandırıcının etiketi değil. T7'nin kalan saati (toprağın ağacın SULA eşiğine inmesine kalan süre) 24'ün altına inince YAKINDA_SULA (`ESIK_YAKINDA_SAAT` 24).
 - 15 Aralık: Asıl karar modeli T8'deki karar ağacı. Girdiler `toprak_yuzde`, `nem_egimi`, `vpd_kpa`, `isik_yuzde`; `class_weight=balanced`. Eğitim: 4 Ara kuru parça ve A. Test: 5 Ara kuru parça ve B. Ağaç toprak dışında bir değişkenle bölüyorsa raporlanır. Kartın kuralıyla karşılaştırma ek tablo olarak durur.
-- 15 Aralık: Ağaç ve kalan saat hesabı kart için C başlık dosyasına çevrilir. C çıktısının bilgisayarda sklearn ile tüm satırlarda aynı sonucu verdiği test edilir. Edanur'a 19 Aralık'a kadar teslim; 19 Aralık'ta en son B verisiyle yeniden üretilir.
+- 15 Aralık: Ağaç ve kalan saat hesabı kart için C başlık dosyasına çevrilir. C çıktısının bilgisayarda sklearn ile tüm satırlarda aynı sonucu verdiği test edilir. Edanur'a teslim: 19 Aralık prova, son hali 20 Aralık akşamı.
+- 15 Aralık: Değerlendirme zamana göre bölmeyle kalır (eğitim 4 Ara kuru ve A, test 5 Ara kuru ve B). Karta gidecek son model tüm etiketli veriyle (B dahil) yeniden eğitilir: 19 Aralık prova, son eğitim 20 Aralık akşamı (bitki 20'sinde sarkarsa kart güncel modelle gitmeli); C başlık dosyası, kalan saat ve web bu son modelin eşiğini kullanır. T8 raporunda iki modelin eşiği de yazılır.
 - 15 Aralık: Kartta `durumBelirle` SULA / NORMAL'i ağaçtan, YAKINDA_SULA'yı kalan saatten alır. Kartın "toprak ≤ %40 ise YAKINDA_SULA" kuralı kalkar (E5; Edanur'un önerisiyle aynı).
-- 15 Aralık: `nem_egimi` kartla aynı tanımla hesaplanır: son 6 saatteki ölçümlere en küçük kareler doğrusunun eğimi (%/saat); 1 saatten az veri varsa boş, o satır modele girmez. Kart ölçüm sırasını kullanır; bilgisayar gerçek zamanları kullanır, veri boşluğunda arayı atlamaz. İki kuru parçanın ilk saatleri (öncesinde veri yok, ~12'şer satır) bu yüzden modele girmez; SULA satırları 98'den ~74'e iner.
+- 15 Aralık: `nem_egimi` kartla aynı tanımla hesaplanır: son 6 saatteki ölçümlere en küçük kareler doğrusunun eğimi (%/saat); 1 saatten az veri varsa boş. Kart ölçüm sırasını kullanır; bilgisayar gerçek zamanları kullanır, veri boşluğunda arayı atlamaz. İki kuru parçanın ilk saatlerinde (öncesinde veri yok) eğim boştur; ağaç eksik değer desteğiyle eğitildiği için bu satırlar atılmaz.
 - 15 Aralık: T7'nin toprak nemi tahmininde B zamana göre bölünür (ilk günler eğitim, son günler test) ve "değişmez" tahminiyle karşılaştırılır.
 - 15 Aralık: B'de sunumdan önce sulanırsa, 5 Ara'daki gibi sulamadan `toparlandi` gözlemine kadar dışlanır; sonrası NORMAL.
 - 15 Aralık: Ağaç eksik değer desteğiyle eğitilir, boş girdili satır atılmaz (A'da VPD 350/365 satırda boş; kartta da VPD ve açılıştan sonraki ilk saatte eğim boş gelebilir). Ağaç VPD'yi ya da `nem_egimi`'ni dönem farkını izleyecek şekilde kullanırsa raporlanır, o girdi çıkarılır ve yeniden eğitilir; karar toprağa dayanmalı. C başlık dosyası boş değerleri sklearn ile aynı dala gönderir, eşitlik testi boş girdili satırları da kapsar.
