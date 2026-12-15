@@ -5,9 +5,9 @@ Gömülü Sistem Tasarımı dersi için iki kişilik proje (Edanur, Tolga). Sunu
 Bir barış çiçeğinin susuzluğunu izleyen düzenek. Sensör kartı (ESP32) toprak nemi, hava sıcaklığı/nemi ve ışığı ölçer; durumu LCD, RGB LED ve buzzer ile gösterir, veriyi ThingSpeak, Supabase ve Blynk'e gönderir. Kamera kartı (ESP32-CAM) bitkinin fotoğrafını 7/24 çeker. Python betikleri veriyi indirip görüntü özellikleri, regresyon ve karar ağacı üretir; statik bir web sayfası canlı durumu gösterir.
 
 Üç hedef:
-1. Erken uyarı (YAKINDA_SULA)
-2. Solma tahmini: lineer regresyonla ilk sarkmaya kaç saat kaldığı
-3. Doğru karar: sarkmış ama toprak ıslaksa SULAMA. Bu karar canlı değildir; karar ağacıyla offline hesaplanır.
+1. Erken uyarı (YAKINDA_SULA): toprağın SULA eşiğine inmesine 24 saatten az kalınca.
+2. Kalan saat: son 6 saatlik nem eğimiyle toprağın SULA eşiğine kaç saat sonra ineceği. Lineer regresyon toprak nemini ileriye tahmin eder.
+3. Karar: karar ağacı SULA / NORMAL ayırır ve SULA eşiğini verir. Bilgisayarda offline eğitilir, karta C başlık dosyası olarak gider. SULAMA (sarkmış ama toprak ıslak) model çıktısı değildir; 5 Aralık'taki sulamadan sonraki tek olay olarak anlatılır.
 
 Takvim ve görev dağılımı ekibin plan dokümanındadır (v2). Geliştirme sırası `IMPLEMENTATION_PLAN.md`'de.
 
@@ -124,14 +124,14 @@ python -m http.server -d web 8000               # web sayfasını yerelde aç
 2. **Kart sadece `durum` 0/1/2 gönderir** (NORMAL, YAKINDA_SULA, SULA). SULAMA kartta hesaplanmaz.
 3. **Kamera kartı sensör kartına bağlı değildir.** Gündüz/gece modunu Supabase'deki son `isik_yuzde`'den seçer (`ISIK_GECE_ESIK`, histerezis +5); sadece kendi `DEMO_MODU`'yla aynı `demo` değerindeki satırları okur. Veri yoksa ya da 15 dakikadan eskiyse saate göre seçer (09:00–16:00 gündüz). Gündüz ve gece 10 dakikada bir çeker. Saati NTP'den alır (`<+03>-3`); saat yokken çekim yapmaz. Her kare SD'ye yazılır; Supabase'e yüklenemeyen kare SD'de kalır. Sadece gece dosyalarının adında `_gece` eki vardır; mod `fotograflar.aydinlatma`'dadır.
 4. **Supabase erişimi:** Supabase projesini ve Blynk'i Edanur kurdu; Tolga'nın da erişimi var, şemanın kaydı `backend/schema.sql`'dedir. Kartlar ve web anon anahtarını kullanır. Anon sadece insert ve select yapabilir; update ve delete yok. `service_role` anahtarı sadece Tolga'nın betiklerinde, `.env`'de durur; karta ya da web'e girmez.
-5. **ML offline'dır.** Betikler `data/raw/`'dan okur. Web'deki "tahmini kalan saat" kartı regresyon katsayılarını sabit olarak kullanır.
+5. **ML offline'dır.** Betikler `data/raw/`'dan okur. Web'deki "tahmini kalan saat" kartı SULA eşiğini T7'nin JSON'undan sabit olarak kullanır.
 6. **Ağ:** İki kart bitkinin yanındaki eski dizüstünün (T420) mobil etkin noktasına bağlanır (192.168.137.x); T420 ev WiFi'sini paylaşır. T420 internetsiz kalınca iki kart da buluta veri gönderemez. Sensör kartı kesinti boyunca ölçümü saklamaz; bağlantı gelince sadece en son ölçümü gönderir.
 
 ## Veri kuralları (değişmez)
 
 - **Gözlemler silinmez ve değiştirilmez.** Bunlar modelin doğru cevabıdır. Yanlış satır varsa yeni bir satır ve not eklenir.
 - **Demo verisi ayrıdır.** `demo=true` ölçümler ve fotoğraflar grafiklere, timelapse'e, etiketlemeye ve modele girmez.
-- **Eğitim ve test ayrımı döngüye göre yapılamıyor.** Döngü 1'de sarkmadan önceki saatlerin verisi yok, Döngü 2'de 4 günlük boşluk var (`IMPLEMENTATION_PLAN.md` > Bilinen veri durumu). Geçerli ayrım `IMPLEMENTATION_PLAN.md` > Bekleyen kararlar'dadır. Rastgele bölme yok.
+- **Eğitim ve test ayrımı döngüye göre yapılamıyor.** Döngü 1'de sarkmadan önceki saatlerin verisi yok, Döngü 2'de 4 günlük boşluk var (`IMPLEMENTATION_PLAN.md` > Bilinen veri durumu). Ayrım `IMPLEMENTATION_PLAN.md` > Alınan kararlar'dadır (15 Aralık): karar ağacı 4 Ara kuru parça ve A ile eğitilir, 5 Ara kuru parça ve B ile test edilir; T7'nin toprak nemi regresyonu B'yi zamana göre böler. Rastgele bölme yok.
 - **Geçersiz satırlar veritabanından silinmez.** Gözlem günlüğünde geçersiz denen ölçüm ve fotoğraflar (kurulum ölçümleri, test kareleri) veri hazırlanırken dışlanır.
 - **Ortama yapılan her müdahale** (sulama, ısıtıcı, taşıma, sensöre ya da kameraya dokunma) gözlem günlüğüne saatiyle yazılır.
 - **Değer uydurulmaz.** Eşik ve kalibrasyon değerleri sadece `config.h`'de durur, koda sabit sayı olarak yazılmaz; değerleri `data/kalibrasyon.md`'den ya da kullanıcıdan alırsın. Test sonucu kodu çalıştırıp "beklenen" diye yazılmaz.
@@ -160,11 +160,11 @@ MLX90614 arızalı olduğu için 1 Aralık'ta devreden çıkarıldı. Analog oku
 |---|---|
 | Ölçüm | `olcumler` (tablo) |
 | Durum (kartın gönderdiği) | `durum`: 0 NORMAL, 1 YAKINDA_SULA, 2 SULA |
-| Karar (modelin hedefi) | `karar`: NORMAL, YAKINDA_SULA, SULA, SULAMA |
+| Karar (modelin hedefi) | `karar`: SULA, NORMAL (YAKINDA_SULA kalan saatten gelir, etiket değildir; SULAMA modelde yok) |
 | Döngü (bol sulamadan sonraki sulamaya kadar) | `dongu` |
 | Aydınlatma | `aydinlatma`: `gunduz` / `gece` |
 | Gözlem olayları | `sulama`, `ilk_sarkma`, `tam_solma`, `toparlandi`, `yer_degisti`, `firmware_guncellendi` |
-| İlk sarkmaya kalan süre | `ilk_sarkmaya_saat` |
+| SULA eşiğine kalan süre (kalan saat) | `sula_esigine_saat` |
 | Fotoğraf etiketi | `dik`, `hafif_sarkmis`, `solmus` |
 | Buhar basıncı açığı | `vpd_kpa` |
 | Sarkma oranı | `sarkma_orani` |
