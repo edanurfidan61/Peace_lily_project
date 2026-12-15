@@ -1,0 +1,106 @@
+{
+  "olusturma": "2026-12-15T23:34:04+03:00",
+  "veri_son": "2026-12-15T23:23:28+03:00",
+  "sklearn": "1.10.0",
+  "agac": {
+    "max_depth": 3,
+    "class_weight": "balanced",
+    "random_state": 0,
+    "min_impurity_decrease": 1e-09
+  },
+  "aciklama": "Eşik karşılaştırması: girdi <= esik ise sol dal. Boş (NaN) girdi bos_sola true ise sola gider. sklearn girdileri float32'ye çevirir; eşik float64 olarak saklanır.",
+  "son_model": {
+    "aciklama": "Karta gidecek model (T7: C başlık dosyası). Tüm etiketli satırlarla eğitildi.",
+    "satir": 1635,
+    "parcalar": {
+      "B": 1171,
+      "A": 365,
+      "kuru_4ara": 63,
+      "kuru_5ara": 36
+    },
+    "girdiler": [
+      "toprak_yuzde",
+      "nem_egimi",
+      "vpd_kpa",
+      "isik_yuzde"
+    ],
+    "cikarilan_girdiler": [],
+    "sula_esigi_toprak_yuzde": 10.199999809265137,
+    "egitimde_en_dusuk_normal": 20.4,
+    "egitimde_en_yuksek_sula": 0.0,
+    "dugumler": [
+      {
+        "dugum": 0,
+        "girdi": "toprak_yuzde",
+        "esik": 10.199999809265137,
+        "sol": 1,
+        "sag": 2,
+        "bos_sola": false,
+        "egitim_satir": 1635
+      },
+      {
+        "dugum": 1,
+        "sinif": "SULA",
+        "egitim_satir": 99
+      },
+      {
+        "dugum": 2,
+        "sinif": "NORMAL",
+        "egitim_satir": 1536
+      }
+    ]
+  },
+  "degerlendirme_modeli": {
+    "aciklama": "Eğitim 4 Ara kuru parça ve A, test 5 Ara kuru parça ve B.",
+    "satir": 428,
+    "parcalar": {
+      "A": 365,
+      "kuru_4ara": 63
+    },
+    "girdiler": [
+      "toprak_yuzde",
+      "nem_egimi",
+      "vpd_kpa",
+      "isik_yuzde"
+    ],
+    "cikarilan_girdiler": [],
+    "sula_esigi_toprak_yuzde": 12.899999618530273,
+    "egitimde_en_dusuk_normal": 25.8,
+    "egitimde_en_yuksek_sula": 0.0,
+    "dugumler": [
+      {
+        "dugum": 0,
+        "girdi": "toprak_yuzde",
+        "esik": 12.899999618530273,
+        "sol": 1,
+        "sag": 2,
+        "bos_sola": false,
+        "egitim_satir": 428
+      },
+      {
+        "dugum": 1,
+        "sinif": "SULA",
+        "egitim_satir": 63
+      },
+      {
+        "dugum": 2,
+        "sinif": "NORMAL",
+        "egitim_satir": 365
+      }
+    ],
+    "test": {
+      "satir": 1207,
+      "dogruluk": 1.0,
+      "karisiklik": {
+        "SULA": {
+          "SULA": 36,
+          "NORMAL": 0
+        },
+        "NORMAL": {
+          "SULA": 0,
+          "NORMAL": 1171
+        }
+      }
+    }
+  }
+}
