@@ -18,6 +18,14 @@
     { alan: "isik_yuzde", ad: "Işık", birim: "%", ondalik: 0, kutu: "d-isik" },
   ];
   const ALANLAR = ["zaman", ...SERILER.map((s) => s.alan), "durum"].join(",");
+  // Geçersiz ölçümler gösterilmez. ml/ayar.json > gecersiz_araliklar ile aynı tutulacak.
+  // Anlamı da aynı: bas dakikası dahil; bitDahil ise bit dakikası da dahil, değilse hariç.
+  const GECERSIZ_ARALIKLAR = [
+    { bas: "2026-12-11T19:56:00+03:00", bit: "2026-12-11T21:54:00+03:00", bitDahil: false }, // kurulum
+    { bas: "2026-12-11T23:45:00+03:00", bit: "2026-12-11T23:46:00+03:00", bitDahil: true }, // toprak sıçraması
+  ].map((a) => ({ bas: Date.parse(a.bas), bit: Date.parse(a.bit) + (a.bitDahil ? 60000 : 0) }));
+  // DHT22'nin tam 0 °C ve %0 okuması ölçülemedi sayılır: hava ve VPD boş (ml/ayar.json > dht_sifir)
+  const HAVA = ["hava_sicaklik", "hava_nem", "vpd_kpa"];
   // Durum simgeleri (sabit SVG; veri değil): onay, ünlem, damla
   const SIMGE = {
     0: '<svg viewBox="0 0 24 24" fill="none" stroke="var(--normal)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M7.5 12.5l3 3 6-6.5"/></svg>',
@@ -82,6 +90,20 @@
       sonuc.push(...data);
       if (data.length < SAYFA) return sonuc;
     }
+  }
+
+  function dhtSifir(r) {
+    if (!r || r.hava_sicaklik !== 0 || r.hava_nem !== 0) return r;
+    const k = { ...r };
+    HAVA.forEach((a) => (k[a] = null));
+    return k;
+  }
+  function temizle(satirlar) {
+    const sonuc = satirlar.filter((r) => {
+      const t = Date.parse(r.zaman);
+      return !GECERSIZ_ARALIKLAR.some((a) => t >= a.bas && t < a.bit);
+    }).map(dhtSifir);
+    return { satirlar: sonuc, gecersiz: satirlar.length - sonuc.length };
   }
 
   // ---------- Son durum ----------
@@ -292,15 +314,16 @@
     $("grafikler").classList.add("yukleniyor");
     try {
       const baslangic = aralik === "48" ? new Date(Date.now() - 48 * 3600000) : (DEMO ? null : new Date(DONGU_BASLANGIC));
-      const [son, satirlar] = await Promise.all([sonOlcum(), olcumler(baslangic)]);
-      durumuGoster(son);
+      const [son, ham] = await Promise.all([sonOlcum(), olcumler(baslangic)]);
+      const { satirlar, gecersiz } = temizle(ham);
+      durumuGoster(dhtSifir(son));
       grafikleriGuncelle(satirlar);
       tabloyuGuncelle(satirlar);
       const kapsam = satirlar.length
         ? `${zamanBicim.format(new Date(satirlar[0].zaman))} – ${zamanBicim.format(new Date(satirlar[satirlar.length - 1].zaman))}`
         : "ölçüm yok";
-      $("dip-not").textContent = `Veri: Supabase olcumler${DEMO ? " (demo)" : ""}, ${satirlar.length} ölçüm (${kapsam}). ` +
-        `Saatler +03. Son yenileme ${zamanBicim.format(new Date())}.`;
+      $("dip-not").textContent = `Veri: Supabase olcumler${DEMO ? " (demo)" : ""}, ${satirlar.length} ölçüm (${kapsam})` +
+        `${gecersiz ? `; geçersiz ${gecersiz} ölçüm gösterilmiyor` : ""}. Saatler +03. Son yenileme ${zamanBicim.format(new Date())}.`;
     } catch (hata) {
       uyar(`Veri alınamadı: ${hata.message || hata}`);
     } finally {
