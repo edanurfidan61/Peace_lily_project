@@ -89,8 +89,8 @@ Bu dosya Claude Code içindir. Kod PR'larının sırasını kişi kişi tanımla
 - **Gerekli:** T8 (ağaç ve SULA eşiği)
 
 **Yapılacaklar**
-- Kalan saat: son 6 saatlik nem eğimini son modelin (T8, tüm etiketli veri) SULA eşiğine kadar uzatır (toprağın eşiğe inmesine kalan saat). Kalan saat `ESIK_YAKINDA_SAAT`'in (24) altına inince YAKINDA_SULA. Hesap kartın bugünkü `sulaEsigineSaat` hesabıyla aynı biçimde yapılır.
-- Toprak nemi tahmini: B parçası zamana göre bölünür (son %30 test; eğitim, bölme anından ufuk kadar önce biter). Lineer regresyon `toprak_yuzde`'yi ufuk kadar ileriye tahmin eder (girdiler `toprak_yuzde`, `nem_egimi`, `vpd_kpa`, `isik_yuzde`, `isitici`; ufuk parametre, varsayılan 24 saat). "Değişmez" ve "eğim uzatma" (o anki `nem_egimi` × ufuk; kartın kalan saat yöntemi) tahminleriyle karşılaştırılır; ölçü MAE (puan).
+- Kalan saat: seçilen penceredeki toprak eğimini son modelin (T8, tüm etiketli veri) SULA eşiğine kadar uzatır (toprağın eşiğe inmesine kalan saat). Pencere, eğim uzatmanın testte en düşük MAE'yi verdiği penceredir (6, 12, 24, 48 saat arasından); `regresyon.json`'a ve `karar_modeli.h`'ye sabit olarak yazılır. Pencerenin en az %75'i dolu değilse kalan saat boş kalır. Kalan saat `ESIK_YAKINDA_SAAT`'in (24) altına inince YAKINDA_SULA. Hesap kartın bugünkü `sulaEsigineSaat` hesabıyla aynı biçimde yapılır.
+- Toprak nemi tahmini: B parçası zamana göre bölünür (son %30 test; eğitim, bölme anından ufuk kadar önce biter). Lineer regresyon `toprak_yuzde`'yi ufuk kadar ileriye tahmin eder (girdiler `toprak_yuzde`, `nem_egimi`, `vpd_kpa`, `isik_yuzde`, `isitici`; ufuk parametre, varsayılan 24 saat). "Değişmez" ve "eğim uzatma" (o anki eğim × ufuk; kartın kalan saat yöntemi; 6, 12, 24 ve 48 saatlik pencerelerle ayrı satırlar) tahminleriyle karşılaştırılır; ölçü MAE (puan). Testte yöntemler aynı satırlarda karşılaştırılır.
 - Kart için C başlık dosyası: son model (T8'in tüm etiketli veriyle eğittiği ağaç) ve kalan saat hesabı. Eksik değerler (`NAN`) sklearn'ün ağacıyla aynı dala gider. Bilgisayarda bir C derleyicisiyle derlenir ve tüm satırlarda, boş girdili satırlar dahil, sklearn'ün ağacı ve Python'daki kalan saatle aynı sonucu verdiği test edilir. 19 Aralık prova: son model en son veriyle yeniden eğitilir, başlık dosyası üretilir, test çalıştırılır ve dosya Edanur'a verilir (E5 kodu bununla denenir). 20 Aralık akşamı aynısı son kez yapılır; karta sunum sabahı yüklenen dosya bu son haldir. Bitki 20'sinde sarkarsa kart bu güncel modelle gider.
 - SULA eşiği ve regresyon katsayıları web için JSON.
 
@@ -123,7 +123,7 @@ Bu dosya Claude Code içindir. Kod PR'larının sırasını kişi kişi tanımla
 - **Gerekli:** T7'nin JSON dosyası
 
 **Yapılacaklar**
-- Son ölçümden (`toprak_yuzde`, `nem_egimi`) ve JSON'daki SULA eşiğinden tahmini kalan saat
+- Son ölçümden ve `regresyon.json`'daki SULA eşiği ve kalan saat penceresiyle tahmini kalan saat: pencerenin eğimi Supabase'deki ölçümlerden hesaplanır; pencerenin en az %75'i dolu değilse kalan saat gösterilmez
 - Durum SULA ise kart "şimdi sula" gösterir
 
 **Bitti sayılır**
@@ -237,7 +237,7 @@ Kesildi: tüm veriyi CSV indirme düğmesi (eski T10; `veri_indir.py` zaten CSV 
 - **Gerekli:** Tolga'dan kart için C başlık dosyası (T7: karar ağacı ve kalan saat hesabı): 19 Aralık prova, son hali 20 Aralık akşamı
 
 **Yapılacaklar**
-- Başlık dosyası `include/`'a konur. `durumBelirle`: SULA / NORMAL ağaçtan gelir; ağaç NORMAL derken kalan saat `ESIK_YAKINDA_SAAT`'in (24) altındaysa YAKINDA_SULA. `ESIK_SULA_YUZDE` ve `ESIK_YAKINDA_YUZDE` kuralları ağaçla değişir.
+- Başlık dosyası `include/`'a konur. `durumBelirle`: SULA / NORMAL ağaçtan gelir; ağaç NORMAL derken kalan saat `ESIK_YAKINDA_SAAT`'in (24) altındaysa YAKINDA_SULA. `ESIK_SULA_YUZDE` ve `ESIK_YAKINDA_YUZDE` kuralları ağaçla değişir. Kalan saat `sulaEsigineSaat(toprak, egim, dolu_saat)` ile: eğim son `KARAR_EGIM_PENCERE_SAAT` saatin eğimi, `dolu_saat` tampondaki ölçümlerin süresi. Kart yeniden başladıktan sonra pencerenin %75'i dolana kadar kalan saat boş kalır, YAKINDA_SULA çıkmaz; sunum sabahı yüklemeden sonra kart sadece NORMAL / SULA gösterir, kalan saat web'de görünür.
 - `durumBelirle`: eğim güncellenince `durum` ve `sulaEsigineSaat` (kalan saat) yeniden hesaplanır (#3 incelemesi)
 - LCD satırları 16 karakteri aşmaz (#2 incelemesi)
 - `BLYNK_TOKEN` boşsa Blynk gönderimi atlanır (#2 incelemesi)
@@ -309,11 +309,13 @@ Ayrıntı ve saatler `data/gozlem_gunlugu.csv`'de. Saatler +03.
 - 15 Aralık: Ağaç eksik değer desteğiyle eğitilir, boş girdili satır atılmaz (A'da VPD 350/365 satırda boş; kartta da VPD ve açılıştan sonraki ilk saatte eğim boş gelebilir). Ağaç VPD'yi ya da `nem_egimi`'ni dönem farkını izleyecek şekilde kullanırsa raporlanır, o girdi çıkarılır ve yeniden eğitilir; karar toprağa dayanmalı. C başlık dosyası boş değerleri sklearn ile aynı dala gönderir, eşitlik testi boş girdili satırları da kapsar.
 - 16 Aralık (Tolga ve Edanur, sunum): T11'e iki ek. (1) Eşiğin günlere göre değişimi: 12–20 Ara arasında her gün sonuna kadarki veriyle son model yeniden eğitilir; eşik ve B'nin o güne kadarki en düşük toprak değeri aynı grafikte. (2) Kartın elle konmuş kuralının (%25 / %40) B'nin NORMAL satırlarında verdiği SULA ve YAKINDA_SULA alarmlarının tablosu.
 - 16 Aralık: T7'nin toprak nemi bölmesi: B'nin zamanca son %30'u test; eğitim, bölme anından 24 saat (ufuk) önce biter, böylece eğitim hedefleri test dönemine taşmaz. MAE tablosuna üçüncü yöntem olarak "eğim uzatma" (o anki `nem_egimi` × 24 saat) eklenir; kartın kalan saati bu yöntemle hesaplandığı için asıl sınanan budur.
+- 16 Aralık: Eğim uzatma 6, 12, 24 ve 48 saatlik pencerelerle karşılaştırılır; testte en düşük MAE'yi veren pencere kalan saat için seçilir, `regresyon.json`'a ve `karar_modeli.h`'ye sabit olarak yazılır, web (T9) de bunu kullanır. Kalan saat ancak pencerenin en az %75'i dolu veriyle hesaplanır; kart yeniden başladıktan sonra bu süre dolana kadar kalan saat boş, YAKINDA_SULA çıkmaz. 16 Ara verisiyle seçilen pencere 48 saat (en az 36 saat veri).
 - 16 Aralık: Edanur ısıtıcıya ek olarak lamba ya da fan deneyebilir. `veri_hazirla.py` günlükteki "Lamba açıldı/kapatıldı" ve "Fan açıldı/kapatıldı" notlarından `isitici` gibi `lamba` ve `fan` sütunları üretir. Bunlar şimdilik model girdisi değildir.
 
 ## Bekleyen kararlar
 
 Bir karara ihtiyaç duyarsan tahmin etme, sor.
 
+- **Kartta kalan saat tamponu (E5):** 48 saatlik pencere için kartın 48 saatlik ölçüm tutması gerekir (5 dk'da bir 576 ölçüm, ~2,3 KB RTC belleği). Kartın Supabase'e gönderdiği `nem_egimi` 6 saat kalır mı? Öneri: kalır (sütunun anlamı ve ağacın girdisi değişmez); tek tampon 48 saate büyütülür, `nem_egimi` son 72 ölçümden, kalan saat eğimi tamamından hesaplanır.
 - **T420'nin yeri:** Isıtıcı açıkken WiFi sinyali -82 dBm'den -92/-96 dBm'e düştü. T420'nin, ev WiFi'sini kaybetmeden kartlara yaklaştırılması değerlendirilecek.
 - Rapor teslim tarihi ve formatı (hocaya sorulacak)
