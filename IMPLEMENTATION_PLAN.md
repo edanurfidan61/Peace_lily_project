@@ -82,7 +82,7 @@ Bu dosya Claude Code içindir. Kod PR'larının sırasını kişi kişi tanımla
 
 ### T7 ML: kalan saat, toprak nemi tahmini ve kart için başlık dosyası
 
-- [ ] Tamamlandı
+- [x] Tamamlandı
 - Hedef: 18 Aralık (başlık dosyası: 19 Aralık prova, son hali 20 Aralık akşamı Edanur'a)
 - Branch: `ml/regresyon`
 - PR başlığı: `ml: kalan saat, toprak nemi tahmini ve kart basligi`
@@ -90,12 +90,12 @@ Bu dosya Claude Code içindir. Kod PR'larının sırasını kişi kişi tanımla
 
 **Yapılacaklar**
 - Kalan saat: son 6 saatlik nem eğimini son modelin (T8, tüm etiketli veri) SULA eşiğine kadar uzatır (toprağın eşiğe inmesine kalan saat). Kalan saat `ESIK_YAKINDA_SAAT`'in (24) altına inince YAKINDA_SULA. Hesap kartın bugünkü `sulaEsigineSaat` hesabıyla aynı biçimde yapılır.
-- Toprak nemi tahmini: B parçası zamana göre bölünür (ilk günler eğitim, son günler test). Lineer regresyon `toprak_yuzde`'yi ufuk kadar ileriye tahmin eder (girdiler `toprak_yuzde`, `nem_egimi`, `vpd_kpa`, `isik_yuzde`, `isitici`; ufuk parametre, varsayılan 24 saat). "Değişmez" tahminiyle karşılaştırılır; ölçü MAE (puan).
+- Toprak nemi tahmini: B parçası zamana göre bölünür (son %30 test; eğitim, bölme anından ufuk kadar önce biter). Lineer regresyon `toprak_yuzde`'yi ufuk kadar ileriye tahmin eder (girdiler `toprak_yuzde`, `nem_egimi`, `vpd_kpa`, `isik_yuzde`, `isitici`; ufuk parametre, varsayılan 24 saat). "Değişmez" ve "eğim uzatma" (o anki `nem_egimi` × ufuk; kartın kalan saat yöntemi) tahminleriyle karşılaştırılır; ölçü MAE (puan).
 - Kart için C başlık dosyası: son model (T8'in tüm etiketli veriyle eğittiği ağaç) ve kalan saat hesabı. Eksik değerler (`NAN`) sklearn'ün ağacıyla aynı dala gider. Bilgisayarda bir C derleyicisiyle derlenir ve tüm satırlarda, boş girdili satırlar dahil, sklearn'ün ağacı ve Python'daki kalan saatle aynı sonucu verdiği test edilir. 19 Aralık prova: son model en son veriyle yeniden eğitilir, başlık dosyası üretilir, test çalıştırılır ve dosya Edanur'a verilir (E5 kodu bununla denenir). 20 Aralık akşamı aynısı son kez yapılır; karta sunum sabahı yüklenen dosya bu son haldir. Bitki 20'sinde sarkarsa kart bu güncel modelle gider.
 - SULA eşiği ve regresyon katsayıları web için JSON.
 
 **Bitti sayılır**
-- Tek komutla MAE tablosu (regresyon ve "değişmez") ve kalan saat hesabı çıkıyor.
+- Tek komutla MAE tablosu (regresyon, "değişmez" ve "eğim uzatma") ve kalan saat hesabı çıkıyor.
 - Başlık dosyası testi tüm satırlarda farksız geçiyor; dosya Edanur'a iletildi.
 
 ### T2 Web: durum kartı ve grafikler
@@ -308,6 +308,8 @@ Ayrıntı ve saatler `data/gozlem_gunlugu.csv`'de. Saatler +03.
 - 15 Aralık: B'de sunumdan önce sulanırsa, 5 Ara'daki gibi sulamadan `toparlandi` gözlemine kadar dışlanır; sonrası NORMAL.
 - 15 Aralık: Ağaç eksik değer desteğiyle eğitilir, boş girdili satır atılmaz (A'da VPD 350/365 satırda boş; kartta da VPD ve açılıştan sonraki ilk saatte eğim boş gelebilir). Ağaç VPD'yi ya da `nem_egimi`'ni dönem farkını izleyecek şekilde kullanırsa raporlanır, o girdi çıkarılır ve yeniden eğitilir; karar toprağa dayanmalı. C başlık dosyası boş değerleri sklearn ile aynı dala gönderir, eşitlik testi boş girdili satırları da kapsar.
 - 16 Aralık (Tolga ve Edanur, sunum): T11'e iki ek. (1) Eşiğin günlere göre değişimi: 12–20 Ara arasında her gün sonuna kadarki veriyle son model yeniden eğitilir; eşik ve B'nin o güne kadarki en düşük toprak değeri aynı grafikte. (2) Kartın elle konmuş kuralının (%25 / %40) B'nin NORMAL satırlarında verdiği SULA ve YAKINDA_SULA alarmlarının tablosu.
+- 16 Aralık: T7'nin toprak nemi bölmesi: B'nin zamanca son %30'u test; eğitim, bölme anından 24 saat (ufuk) önce biter, böylece eğitim hedefleri test dönemine taşmaz. MAE tablosuna üçüncü yöntem olarak "eğim uzatma" (o anki `nem_egimi` × 24 saat) eklenir; kartın kalan saati bu yöntemle hesaplandığı için asıl sınanan budur.
+- 16 Aralık: Edanur ısıtıcıya ek olarak lamba ya da fan deneyebilir. `veri_hazirla.py` günlükteki "Lamba açıldı/kapatıldı" ve "Fan açıldı/kapatıldı" notlarından `isitici` gibi `lamba` ve `fan` sütunları üretir. Bunlar şimdilik model girdisi değildir.
 
 ## Bekleyen kararlar
 
