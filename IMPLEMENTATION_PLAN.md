@@ -125,6 +125,7 @@ Bu dosya Claude Code içindir. Kod PR'larının sırasını kişi kişi tanımla
 **Yapılacaklar**
 - Son ölçümden ve `regresyon.json`'daki SULA eşiği ve kalan saat penceresiyle tahmini kalan saat: pencerenin eğimi Supabase'deki ölçümlerden hesaplanır; pencerenin en az %75'i dolu değilse kalan saat gösterilmez
 - Durum SULA ise kart "şimdi sula" gösterir
+- Kalan saat 24'ün (`ESIK_YAKINDA_SAAT`) altına inince web YAKINDA SULA gösterir
 
 **Bitti sayılır**
 - Karttaki sayı, aynı girdilerle `regresyon.py`'nin verdiği sonuçla aynı.
@@ -237,7 +238,7 @@ Kesildi: tüm veriyi CSV indirme düğmesi (eski T10; `veri_indir.py` zaten CSV 
 - **Gerekli:** Tolga'dan kart için C başlık dosyası (T7: karar ağacı ve kalan saat hesabı): 19 Aralık prova, son hali 20 Aralık akşamı
 
 **Yapılacaklar**
-- Başlık dosyası `include/`'a konur. `durumBelirle`: SULA / NORMAL ağaçtan gelir; ağaç NORMAL derken kalan saat `ESIK_YAKINDA_SAAT`'in (24) altındaysa YAKINDA_SULA. `ESIK_SULA_YUZDE` ve `ESIK_YAKINDA_YUZDE` kuralları ağaçla değişir. Kalan saat `sulaEsigineSaat(toprak, egim, dolu_saat)` ile: eğim son `KARAR_EGIM_PENCERE_SAAT` saatin eğimi, `dolu_saat` tampondaki ölçümlerin süresi. Kart yeniden başladıktan sonra pencerenin %75'i dolana kadar kalan saat boş kalır, YAKINDA_SULA çıkmaz; sunum sabahı yüklemeden sonra kart sadece NORMAL / SULA gösterir, kalan saat web'de görünür.
+- Başlık dosyası `include/`'a konur. `durumBelirle`: SULA / NORMAL ağaçtan gelir; ağaç NORMAL derken kalan saat `ESIK_YAKINDA_SAAT`'in (24) altındaysa YAKINDA_SULA. `ESIK_SULA_YUZDE` ve `ESIK_YAKINDA_YUZDE` kuralları ağaçla değişir. Kalan saat `sulaEsigineSaat(toprak, egim, dolu_saat)` ile: eğim son `KARAR_EGIM_PENCERE_SAAT` saatin eğimi, `dolu_saat` tampondaki ölçümlerin süresi. Kart yeniden başladıktan sonra pencerenin %75'i dolana kadar kalan saat boş kalır, YAKINDA_SULA çıkmaz; sunum sabahı yüklemeden sonra kart sadece NORMAL / SULA gösterir, kalan saat web'de görünür. Tampon için Tolga'nın önerisi Bekleyen kararlar'da.
 - `durumBelirle`: eğim güncellenince `durum` ve `sulaEsigineSaat` (kalan saat) yeniden hesaplanır (#3 incelemesi)
 - LCD satırları 16 karakteri aşmaz (#2 incelemesi)
 - `BLYNK_TOKEN` boşsa Blynk gönderimi atlanır (#2 incelemesi)
@@ -316,6 +317,6 @@ Ayrıntı ve saatler `data/gozlem_gunlugu.csv`'de. Saatler +03.
 
 Bir karara ihtiyaç duyarsan tahmin etme, sor.
 
-- **Kartta kalan saat tamponu (E5):** 48 saatlik pencere için kartın 48 saatlik ölçüm tutması gerekir (5 dk'da bir 576 ölçüm, ~2,3 KB RTC belleği). Kartın Supabase'e gönderdiği `nem_egimi` 6 saat kalır mı? Öneri: kalır (sütunun anlamı ve ağacın girdisi değişmez); tek tampon 48 saate büyütülür, `nem_egimi` son 72 ölçümden, kalan saat eğimi tamamından hesaplanır.
+- **Kartta kalan saat tamponu (E5)** (Tolga'nın önerisi, 16 Aralık; Edanur'un onayı bekleniyor): Kart sunumda sadece ağaçla NORMAL / SULA gösterir. 48 saatlik tampon (5 dk'da bir 576 ölçüm, ~2,3 KB RTC belleği) sunumdan sonraya kalır. Kartın gönderdiği `nem_egimi` 6 saat olarak kalır. Kalan saat ve YAKINDA SULA sunumda web'de (T9) görünür.
 - **T420'nin yeri:** Isıtıcı açıkken WiFi sinyali -82 dBm'den -92/-96 dBm'e düştü. T420'nin, ev WiFi'sini kaybetmeden kartlara yaklaştırılması değerlendirilecek.
 - Rapor teslim tarihi ve formatı (hocaya sorulacak)

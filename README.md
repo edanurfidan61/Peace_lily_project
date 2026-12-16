@@ -7,7 +7,7 @@ Bir barış çiçeğinin susuzluğunu izleyen ve sulama zamanını önceden söy
 ## Ne yapıyor
 
 - **Erken uyarı:** Toprağın SULA eşiğine inmesine 24 saatten az kalınca YAKINDA SULA, eşiğin altına inince SULA der.
-- **Kalan saat:** Son 6 saatlik nem eğiminden toprağın SULA eşiğine kaç saat sonra ineceğini hesaplar. Lineer regresyon toprak nemini ileriye tahmin eder.
+- **Kalan saat:** Son 48 saatlik toprak eğiminden toprağın SULA eşiğine kaç saat sonra ineceğini hesaplar. Lineer regresyon toprak nemini ileriye tahmin eder.
 - **Karar ağacı:** SULA / NORMAL kararını ve SULA eşiğini sensör verisinden öğrenir. Bilgisayarda eğitilir, karta C kodu olarak yüklenir.
 
 Yaprak sarkmış ama toprak ıslak durumu (SULAMA) modelde yoktur; 5 Aralık'taki sulamadan sonra bir kez görüldü ve tek olay olarak anlatılır.
