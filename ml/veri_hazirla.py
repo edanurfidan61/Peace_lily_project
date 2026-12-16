@@ -5,7 +5,7 @@ Girdi:  data/raw/thingspeak.csv, data/raw/olcumler.csv (tools/veri_indir.py), da
 Çıktı:  data/islenmis/veri.csv
 
 Sütunlar: zaman (+03), kaynak, toprak_yuzde, hava_sicaklik, hava_nem, isik_yuzde, vpd_kpa, nem_egimi,
-durum (kartın gönderdiği), isitici (0/1, bilinmiyorsa boş), parca, bolum, karar.
+durum (kartın gönderdiği), isitici, lamba, fan (0/1, bilinmiyorsa boş), parca, bolum, karar.
 Geçersiz ölçümler ve demo satırları tabloda yoktur. Etiket dışı satırlar (ör. 5 Ara sulamadan
 toparlanmaya kadar) tabloda kalır, karar'ı boştur; nem_egimi hesabında kullanılırlar.
 
@@ -32,7 +32,8 @@ DAKIKA = pd.Timedelta(minutes=1)
 OLCUMLER = ["toprak_yuzde", "hava_sicaklik", "hava_nem", "isik_yuzde", "vpd_kpa", "durum"]
 HAVA = ["hava_sicaklik", "hava_nem", "vpd_kpa"]
 AGAC_GIRDILERI = ["toprak_yuzde", "nem_egimi", "vpd_kpa", "isik_yuzde"]  # T8, Alınan kararlar 15 Aralık
-ISITICI = re.compile(r"^Isıtıcı (açıldı|kapatıldı)")
+# Ortama müdahale eden cihazlar: sütun adı -> günlükteki notun başı ("<Ad> açıldı" / "<Ad> kapatıldı")
+CIHAZLAR = {"isitici": "Isıtıcı", "lamba": "Lamba", "fan": "Fan"}
 
 
 def zamana(seri):
@@ -108,19 +109,20 @@ def nem_egimi(d, pencere_saat, en_az_saat):
     return sonuc
 
 
-def isitici(z, gunluk):
-    """Günlükteki 'Isıtıcı açıldı' / 'Isıtıcı kapatıldı' notlarından 0/1. Kapanışı yazılmamış
-    açılıştan sonrası bilinmiyor (boş)."""
-    olaylar = gunluk[(gunluk["olay"] == "not") & gunluk["aciklama"].fillna("").str.match(ISITICI)]
+def cihaz(z, gunluk, ad):
+    """Günlükteki '<ad> açıldı' / '<ad> kapatıldı' notlarından 0/1 (ör. 'Isıtıcı açıldı, kademe 2').
+    Kapanışı yazılmamış açılıştan sonrası bilinmiyor (boş)."""
+    desen = re.compile(rf"^{ad} (açıldı|kapatıldı)")
+    olaylar = gunluk[(gunluk["olay"] == "not") & gunluk["aciklama"].fillna("").str.match(desen)]
     araliklar, acik = [], None
     for _, r in olaylar.sort_values("zaman").iterrows():
-        if r["aciklama"].startswith("Isıtıcı açıldı"):
+        if r["aciklama"].startswith(f"{ad} açıldı"):
             acik = r["zaman"] if acik is None else acik
         elif acik is not None:
             araliklar.append((acik, r["zaman"]))
             acik = None
         else:
-            print(f"Uyarı: {kisa(r['zaman'])} 'Isıtıcı kapatıldı' öncesinde açılış yok")
+            print(f"Uyarı: {kisa(r['zaman'])} '{ad} kapatıldı' öncesinde açılış yok")
     s = pd.Series(0.0, index=z.index)
     for bas, bit in araliklar:
         s[(z >= bas) & (z < bit)] = 1.0
@@ -129,7 +131,7 @@ def isitici(z, gunluk):
     metin = ", ".join(f"{kisa(b)}-{kisa(e)[-5:]}" for b, e in araliklar)
     if acik is not None:
         metin += f", {kisa(acik)}-? (kapanış günlükte yok, sonrası boş)"
-    print(f"Isıtıcı: {metin or 'yok'}")
+    print(f"{ad}: {metin or 'yok'}")
     return s
 
 
@@ -208,7 +210,8 @@ def main():
 
     ne = ayar["nem_egimi"]
     d["nem_egimi"] = nem_egimi(d, ne["pencere_saat"], ne["en_az_saat"])
-    d["isitici"] = isitici(d["zaman"], gunluk)
+    for sutun, ad in CIHAZLAR.items():
+        d[sutun] = cihaz(d["zaman"], gunluk, ad)
 
     gunlugu_denetle(ayar, gunluk)
     d = etiketle(d, ayar, gunluk)
@@ -238,11 +241,11 @@ def main():
     print("\n" + ozet.to_string(index=False))
 
     CIKTI.parent.mkdir(parents=True, exist_ok=True)
-    cikti = d[["zaman", "kaynak", *OLCUMLER[:-1], "nem_egimi", "durum", "isitici", "parca", "bolum", "karar"]].copy()
+    cikti = d[["zaman", "kaynak", *OLCUMLER[:-1], "nem_egimi", "durum", *CIHAZLAR, "parca", "bolum", "karar"]].copy()
     cikti["zaman"] = cikti["zaman"].map(lambda t: t.isoformat(timespec="seconds"))
     cikti["nem_egimi"] = cikti["nem_egimi"].round(4)
-    cikti["durum"] = cikti["durum"].astype("Int64")
-    cikti["isitici"] = cikti["isitici"].astype("Int64")
+    for s in ["durum", *CIHAZLAR]:
+        cikti[s] = cikti[s].astype("Int64")
     cikti.to_csv(CIKTI, index=False, encoding="utf-8")
     print(f"\n{CIKTI.relative_to(KOK).as_posix()}: {len(cikti)} satır, etiketli {int(d['karar'].notna().sum())}")
 

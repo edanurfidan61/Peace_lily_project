@@ -6,7 +6,7 @@ Bir barış çiçeğinin susuzluğunu izleyen düzenek. Sensör kartı (ESP32) t
 
 Üç hedef:
 1. Erken uyarı (YAKINDA_SULA): toprağın SULA eşiğine inmesine 24 saatten az kalınca.
-2. Kalan saat: son 6 saatlik nem eğimiyle toprağın SULA eşiğine kaç saat sonra ineceği. Lineer regresyon toprak nemini ileriye tahmin eder.
+2. Kalan saat: son 48 saatlik toprak eğimiyle toprağın SULA eşiğine kaç saat sonra ineceği (pencere T7'de seçildi; en az %75'i dolu veriyle). Lineer regresyon toprak nemini ileriye tahmin eder.
 3. Karar: karar ağacı SULA / NORMAL ayırır ve SULA eşiğini verir. Bilgisayarda offline eğitilir, karta C başlık dosyası olarak gider. SULAMA (sarkmış ama toprak ıslak) model çıktısı değildir; 5 Aralık'taki sulamadan sonraki tek olay olarak anlatılır.
 
 Takvim ve görev dağılımı ekibin plan dokümanındadır (v2). Geliştirme sırası `IMPLEMENTATION_PLAN.md`'de.
@@ -124,7 +124,7 @@ python -m http.server -d web 8000               # web sayfasını yerelde aç
 2. **Kart sadece `durum` 0/1/2 gönderir** (NORMAL, YAKINDA_SULA, SULA). SULAMA kartta hesaplanmaz.
 3. **Kamera kartı sensör kartına bağlı değildir.** Gündüz/gece modunu Supabase'deki son `isik_yuzde`'den seçer (`ISIK_GECE_ESIK`, histerezis +5); sadece kendi `DEMO_MODU`'yla aynı `demo` değerindeki satırları okur. Veri yoksa ya da 15 dakikadan eskiyse saate göre seçer (09:00–16:00 gündüz). Gündüz ve gece 10 dakikada bir çeker. Saati NTP'den alır (`<+03>-3`); saat yokken çekim yapmaz. Her kare SD'ye yazılır; Supabase'e yüklenemeyen kare SD'de kalır. Sadece gece dosyalarının adında `_gece` eki vardır; mod `fotograflar.aydinlatma`'dadır.
 4. **Supabase erişimi:** Supabase projesini ve Blynk'i Edanur kurdu; Tolga'nın da erişimi var, şemanın kaydı `backend/schema.sql`'dedir. Kartlar ve web anon anahtarını kullanır. Anon sadece insert ve select yapabilir; update ve delete yok. `service_role` anahtarı sadece Tolga'nın betiklerinde, `.env`'de durur; karta ya da web'e girmez.
-5. **ML offline'dır.** Betikler `data/raw/`'dan okur. Web'deki "tahmini kalan saat" kartı SULA eşiğini T7'nin JSON'undan sabit olarak kullanır.
+5. **ML offline'dır.** Betikler `data/raw/`'dan okur. Web'deki "tahmini kalan saat" kartı SULA eşiğini ve 48 saatlik pencereyi T7'nin JSON'undan sabit olarak kullanır.
 6. **Ağ:** İki kart bitkinin yanındaki eski dizüstünün (T420) mobil etkin noktasına bağlanır (192.168.137.x); T420 ev WiFi'sini paylaşır. T420 internetsiz kalınca iki kart da buluta veri gönderemez. Sensör kartı kesinti boyunca ölçümü saklamaz; bağlantı gelince sadece en son ölçümü gönderir.
 
 ## Veri kuralları (değişmez)

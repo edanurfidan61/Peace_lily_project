@@ -3,3 +3,4 @@ requests>=2.31
 python-dotenv>=1.0
 scikit-learn>=1.4
 matplotlib>=3.8
+ziglang>=0.13  # ml/kart_basligi.py: C derleme testi (python -m ziglang cc)
