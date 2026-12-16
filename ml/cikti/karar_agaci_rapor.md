@@ -1,6 +1,6 @@
 # Karar ağacı raporu
 
-Oluşturma: 2026-12-15T23:34:04+03:00. Veri: 2026-12-15T23:23:28+03:00'a kadar. sklearn 1.10.0, `DecisionTreeClassifier(max_depth=3, class_weight="balanced")`, eksik değerli satırlar dahil; kazancı sıfır bölmeler `min_impurity_decrease=1e-09` ile engellendi.
+Oluşturma: 2026-12-16T15:28:29+03:00. Veri: 2026-12-16T15:23:35+03:00'a kadar. sklearn 1.10.0, `DecisionTreeClassifier(max_depth=3, class_weight="balanced")`, eksik değerli satırlar dahil; kazancı sıfır bölmeler `min_impurity_decrease=1e-09` ile engellendi.
 
 ## Modeller
 
@@ -15,44 +15,44 @@ Oluşturma: 2026-12-15T23:34:04+03:00. Veri: 2026-12-15T23:23:28+03:00'a kadar. 
 
 ### Son model (karta gidecek)
 
-- Eğitim: 1635 satır (B 1171, A 365, kuru_4ara 63, kuru_5ara 36)
+- Eğitim: 1827 satır (B 1363, A 365, kuru_4ara 63, kuru_5ara 36)
 - Verilen girdiler: toprak_yuzde, nem_egimi, vpd_kpa, isik_yuzde; bölmede kullanılan: toprak_yuzde
 - Toprak dışında bir girdiyle bölme yok.
-- Sıfır kazanç koruması olmadan ağaç 5 düğüm; tahmin farkı 0 satır (ek düğümler kazancı sıfır bölmeler, iki kolu aynı sınıf).
-- Toprak eşiği: **10.20** (`toprak_yuzde` <= eşik ise SULA)
-- Eğitimde en yüksek SULA toprağı: 0.0, en düşük NORMAL toprağı: 20.4
+- Sıfır kazanç koruması olmadan ağaç 3 düğüm; tahmin farkı 0 satır (ek düğümler kazancı sıfır bölmeler, iki kolu aynı sınıf).
+- Toprak eşiği: **9.80** (`toprak_yuzde` <= eşik ise SULA)
+- Eğitimde en yüksek SULA toprağı: 0.0, en düşük NORMAL toprağı: 19.6
 
 ## Test (değerlendirme modeli: 5 Ara kuru parça ve B)
 
-Doğruluk: 1.000 (1207/1207)
+Doğruluk: 1.000 (1399/1399)
 
 | gerçek | SULA | NORMAL |
 |---|---|---|
 | SULA | 36 | 0 |
-| NORMAL | 0 | 1171 |
+| NORMAL | 0 | 1363 |
 
 | parca | doğru | satır |
 |---|---|---|
 | kuru_5ara | 36 | 36 |
-| B | 1171 | 1171 |
+| B | 1363 | 1363 |
 
 ## Kartın kuralıyla karşılaştırma (ek tablo)
 
-Kartın gönderdiği `durum` ile `karar`, aynı satırlarda (1635 satır). Kartın kuralı ikiye indirilince (SULA / değil) etiketle aynı olan satır oranı: 0.604.
+Kartın gönderdiği `durum` ile `karar`, aynı satırlarda (1827 satır). Kartın kuralı ikiye indirilince (SULA / değil) etiketle aynı olan satır oranı: 0.541.
 
 | parca | karar | NORMAL | YAKINDA_SULA | SULA |
 |---|---|---|---|---|
 | A | NORMAL | 0 | 365 | 0 |
-| B | NORMAL | 0 | 524 | 647 |
+| B | NORMAL | 0 | 524 | 839 |
 | kuru_4ara | SULA | 0 | 0 | 63 |
 | kuru_5ara | SULA | 0 | 0 | 36 |
 
 ## B'nin gidişi
 
-- Son ölçüm: 15.12 23:23, toprak %21.4
-- Son 48 saatteki eğim: -0.0747 %/saat (-1.79 puan/gün, 577 ölçüm)
-- Bu eğimle değerlendirme modeli eşiğine iniş: 20.12.2026 17:09 (~4.7 gün sonra)
-- Bu eğimle son model eşiğine iniş: 22.12.2026 05:18 (~6.2 gün sonra)
+- Son ölçüm: 16.12 15:23, toprak %20.2
+- Son 48 saatteki eğim: -0.0850 %/saat (-2.04 puan/gün, 577 ölçüm)
+- Bu eğimle değerlendirme modeli eşiğine iniş: 20.12.2026 05:17 (~3.6 gün sonra)
+- Bu eğimle son model eşiğine iniş: 21.12.2026 17:45 (~5.1 gün sonra)
 
 ## Notlar
 
