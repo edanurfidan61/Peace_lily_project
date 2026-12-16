@@ -34,7 +34,16 @@ Değerleri `firmware/sensor_kart/include/config.h`'ye de yaz.
 - Elle kapalı: avuçla tamamen örtüldü, 20 okumanın 19'u 4095 (std 0,4). Avuç tam örtmeyince ~2160 okunuyordu.
 - Oda ışığı: n=20, std 9,4. Tavan ampulü gündüz açıldığında değeri ~100 birim düşürdü; gece açılmayacağı için ölçülmedi.
 - Sonuç: ışık arttıkça ham değer düşüyor → `LDR_TERS 1`.
-- Oda çatı katı ve gece kullanılmıyor; gece ışığı karanlık ya da sokak lambası. `ISIK_GECE_ESIK` için bitkinin yerinde gece ölçümü E3'te (2 Aralık) yapılacak. Kapalı havada oda ışığı ~%92 çıktı; güneşli gündüz değerleri %95-100'de toplanabilir, E3'te bitkinin yerinde gündüz ölçümüyle kontrol edilecek.
+- Oda çatı katı ve gece kullanılmıyor; gece ışığı karanlık ya da sokak lambası. Kapalı havada oda ışığı ~%92 çıktı; güneşli gündüz değerleri %95-100'de toplanabilir.
+
+## Kamera (ESP32-CAM)
+
+Değerler `firmware/kamera_kart/include/config.h`'dedir.
+
+| Tarih | Mod | Flaş gücü | Pozlama | Kazanç | `ISIK_GECE_ESIK` | Kağıt RGB ortalaması | Referans kare |
+|---|---|---|---|---|---|---|---|
+| 2026-12-07 | Gündüz | kapalı | otomatik (AE, seviye 0) | otomatik (AGC) | %15 | ölçülmedi, T3 ertelendi | `2026-12-12_13-00.jpg` |
+| 2026-12-11 | Gece | %100 | 1200 | 30 | %15 | ölçülmedi, T3 ertelendi | `2026-12-12_03-10_gece.jpg` |
 
 ## Gösterge donanımı (2026-12-01)
 
