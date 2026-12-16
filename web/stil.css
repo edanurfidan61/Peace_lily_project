@@ -66,11 +66,12 @@ body {
 .durum {
   display: flex; gap: 12px; align-items: center;
   background: var(--yuzey); border: 1px solid var(--kenar); border-radius: 12px;
-  padding: 16px; border-left: 8px solid var(--eksen);
+  padding: 16px;
 }
-.durum[data-durum="0"] { border-left-color: var(--normal); }
-.durum[data-durum="1"] { border-left-color: var(--yakinda); }
-.durum[data-durum="2"] { border-left-color: var(--sula); }
+/* Durumu simge ve yazı taşır; çerçeve sadece ince bir eşlik */
+.durum[data-durum="0"] { border-color: var(--normal); }
+.durum[data-durum="1"] { border-color: var(--yakinda); }
+.durum[data-durum="2"] { border-color: var(--sula); }
 .durum-simge { width: 40px; height: 40px; flex: none; display: grid; place-items: center; }
 .durum-simge svg { width: 40px; height: 40px; }
 .durum-etiket { margin: 0; color: var(--yazi-ikincil); font-size: 0.875rem; }
