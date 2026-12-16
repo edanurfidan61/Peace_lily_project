@@ -1,7 +1,9 @@
 """Kart için C başlık dosyası: son karar ağacı ve SULA eşiğine kalan saat.
 
-Girdi:  ml/cikti/karar_agaci.json (karar_agaci.py), data/islenmis/veri.csv
+Girdi:  ml/cikti/karar_agaci.json (karar_agaci.py), ml/cikti/regresyon.json (kalan saat penceresi;
+        regresyon.py), data/islenmis/veri.csv
 Çıktı:  ml/cikti/karar_modeli.h  (Edanur firmware/sensor_kart/include/'a koyar; E5)
+Sıra: karar_agaci.py, regresyon.py, kart_basligi.py
 
 Test, tüm satırlarda (boş girdili satırlar dahil):
   1. JSON'daki ağaç (kalan_saat.agac_tahmin) ile sklearn'ün son modeli aynı tahmini veriyor
@@ -23,7 +25,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from kalan_saat import EGIM_EN_AZ, agac_tahmin, son_model, sula_esigine_saat
+from kalan_saat import (EGIM_EN_AZ, EN_AZ_DOLULUK, agac_tahmin, kalan_saat_ayari, pencere_egimi, son_model,
+                        sula_esigine_saat)
 from karar_agaci import GIRDILER, TR, VERI, egit
 
 ML = Path(__file__).resolve().parent
@@ -43,7 +46,7 @@ def agac_kodu(d, n, girinti):
             + agac_kodu(d, dg["sag"], girinti + 1) + f"{g}}}\n")
 
 
-def baslik_yaz(j, sm):
+def baslik_yaz(j, sm, ks):
     d = {n["dugum"]: n for n in sm["dugumler"]}
     kullanilan = {n["girdi"] for n in sm["dugumler"] if "girdi" in n}
     void = "".join(f"  (void){g};\n" for g in GIRDILER if g not in kullanilan)
@@ -54,7 +57,13 @@ def baslik_yaz(j, sm):
  *
  * Kullanim (E5, durumBelirle):
  *   agacSulaMi(...) 1 ise SULA;
- *   degilse sulaEsigineSaat(toprak, egim) < ESIK_YAKINDA_SAAT (config.h) ise YAKINDA_SULA; degilse NORMAL.
+ *   degilse sulaEsigineSaat(toprak, egim, dolu_saat) < ESIK_YAKINDA_SAAT (config.h) ise YAKINDA_SULA;
+ *   degilse NORMAL.
+ * agacSulaMi'nin nem_egimi'si kartin 6 saatlik nem_egimi'dir. sulaEsigineSaat'in egim'i ise son
+ * KARAR_EGIM_PENCERE_SAAT saatin en kucuk kareler egimidir (%/saat); dolu_saat, bu egimin hesaplandigi
+ * olcumlerin kapsadigi suredir (tampondaki olcum sayisi x BULUT_ARALIGI_SN / 3600). Kart yeniden
+ * basladiktan sonra dolu_saat KARAR_EGIM_EN_AZ_DOLULUK x KARAR_EGIM_PENCERE_SAAT'e ulasana kadar kalan
+ * saat NAN'dir, YAKINDA_SULA cikmaz.
  * Bos (NAN) girdi sklearn'un eksik deger yonune gider. Esik karsilastirmasi double'da (sklearn gibi).
  */
 #ifndef KARAR_MODELI_H
@@ -64,16 +73,20 @@ def baslik_yaz(j, sm):
 
 #define KARAR_SULA_ESIGI {sm['sula_esigi_toprak_yuzde']!r}  /* toprak_yuzde <= esik: SULA (%) */
 #define KARAR_EGIM_EN_AZ ({EGIM_EN_AZ}f)  /* %/saat; kartin durumBelirle'sindeki sinir */
+#define KARAR_EGIM_PENCERE_SAAT {float(ks['pencere_saat'])!r}f  /* kalan saat egimi; testte en dusuk MAE (regresyon.py) */
+#define KARAR_EGIM_EN_AZ_DOLULUK {float(ks['en_az_doluluk'])!r}f  /* pencerenin en az bu kadari dolu olmali */
 
 /* 1: SULA, 0: NORMAL. */
 static inline int agacSulaMi({imza}) {{
 {void}{agac_kodu(d, 0, 1)}}}
 
-/* SULA esigine kalan saat. Egim bos ya da KARAR_EGIM_EN_AZ'dan yavas, toprak bos ya da esigin altindaysa NAN. */
-static inline float sulaEsigineSaat(float toprak_yuzde, float nem_egimi) {{
-  if (!(nem_egimi < KARAR_EGIM_EN_AZ)) return NAN;
+/* SULA esigine kalan saat. Pencere yeterince dolu degilse, egim bos ya da KARAR_EGIM_EN_AZ'dan yavassa,
+ * toprak bos ya da esigin altindaysa NAN. */
+static inline float sulaEsigineSaat(float toprak_yuzde, float egim, float dolu_saat) {{
+  if (!(dolu_saat >= KARAR_EGIM_EN_AZ_DOLULUK * KARAR_EGIM_PENCERE_SAAT)) return NAN;
+  if (!(egim < KARAR_EGIM_EN_AZ)) return NAN;
   if (!((double)toprak_yuzde > KARAR_SULA_ESIGI)) return NAN;
-  return (toprak_yuzde - (float)KARAR_SULA_ESIGI) / -nem_egimi;
+  return (toprak_yuzde - (float)KARAR_SULA_ESIGI) / -egim;
 }}
 
 #endif
@@ -97,21 +110,28 @@ def main():
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     sys.stderr.reconfigure(encoding="utf-8", errors="replace")
     j, sm = son_model()
-    esik = sm["sula_esigi_toprak_yuzde"]
-    baslik_yaz(j, sm)
-    print(f"{BASLIK.relative_to(ML.parent).as_posix()} yazıldı: SULA eşiği {esik!r}, "
-          f"{len(sm['dugumler'])} düğüm, eğim sınırı {EGIM_EN_AZ}")
+    ks = kalan_saat_ayari()
+    esik, pencere = sm["sula_esigi_toprak_yuzde"], ks["pencere_saat"]
+    if ks["sula_esigi_toprak_yuzde"] != esik:
+        sys.exit("regresyon.json eski ağacın eşiğiyle yazılmış: önce python ml/regresyon.py")
+    baslik_yaz(j, sm, ks)
+    print(f"{BASLIK.relative_to(ML.parent).as_posix()} yazıldı: SULA eşiği {esik!r}, {len(sm['dugumler'])} düğüm, "
+          f"eğim sınırı {EGIM_EN_AZ}, kalan saat penceresi {pencere} sa (en az %{EN_AZ_DOLULUK * 100:.0f} dolu)")
 
     v = pd.read_csv(VERI)
     v["zaman"] = pd.to_datetime(v["zaman"], utc=True, format="ISO8601").dt.tz_convert(TR)
-    X = v[GIRDILER].to_numpy(dtype=np.float32)
+    # Sütunlar: ağacın 4 girdisi, kalan saat penceresinin eğimi, dolu süre
+    egim_p, dolu = pencere_egimi(v["zaman"], v["toprak_yuzde"], pencere, ks["olcum_araligi_dk"] / 60)
+    X = np.column_stack([v[GIRDILER].to_numpy(dtype=float), egim_p, dolu]).astype(np.float32)
     # Gerçek veride eşiğe yakın toprak yok: sınırlar yapay satırlarla da denenir (eşiğin tam kendisi,
-    # bir float altı / üstü; eğim sınırı ve komşuları; boş değerler)
+    # bir float altı / üstü; eğim sınırı ve komşuları; doluluk sınırı ve bir float altı; boş değerler)
     e32, g32 = np.float32(esik), np.float32(EGIM_EN_AZ)
+    d32 = np.float32(EN_AZ_DOLULUK) * np.float32(pencere)
     yon = (np.float32(-np.inf), np.float32(np.inf))
     topraklar = [e32, *(np.nextafter(e32, y) for y in yon), 0, 100, np.nan, e32 + 0.5]
     egimler = [g32, *(np.nextafter(g32, y) for y in yon), -1, 0, 0.5, np.nan]
-    yapay = np.array([[t, g, vpd, isik] for t in topraklar for g in egimler
+    dolular = [d32, np.nextafter(d32, yon[0]), 0, pencere]
+    yapay = np.array([[t, g, vpd, isik, g, dl] for t in topraklar for g in egimler for dl in dolular
                       for vpd in (np.nan, 0.8) for isik in (np.nan, 50)], dtype=np.float32)
     X = np.vstack([X, yapay])
     bos = int(np.isnan(X).any(axis=1).sum())
@@ -122,9 +142,9 @@ def main():
     if sk["esik"] != esik:
         sys.exit(f"JSON'daki eşik ({esik}) yeniden eğitilen modelle ({sk['esik']}) aynı değil: "
                  "veri değişmiş, önce python ml/karar_agaci.py")
-    Xdf = pd.DataFrame(X.astype(float), columns=GIRDILER)
+    Xdf = pd.DataFrame(X[:, :4].astype(float), columns=GIRDILER)
     sk_sula = (sk["model"].predict(Xdf[sk["girdiler"]]) == "SULA").astype(np.int8)
-    py_sula = agac_tahmin(sm["dugumler"], X, GIRDILER)
+    py_sula = agac_tahmin(sm["dugumler"], X[:, :4], GIRDILER)
     fark = int((sk_sula != py_sula).sum())
     print(f"Test 1, JSON ağacı ve sklearn: {len(v)} veri + {len(yapay)} yapay sınır satırı "
           f"({bos} satırda boş girdi), fark {fark}")
@@ -132,7 +152,7 @@ def main():
         sys.exit("Test 1 başarısız")
 
     # 2. C: başlık dosyası derlenir, ağaç ve kalan saat karşılaştırılır
-    py_kalan = sula_esigine_saat(X[:, 0], X[:, 1], esik)
+    py_kalan = sula_esigine_saat(X[:, 0], X[:, 4], X[:, 5], esik, pencere)
     cc = derleyici()
     if cc is None:
         sys.exit("Test 2 yapılmadı: C derleyicisi yok (CC ortam değişkeni ya da pip install ziglang)")
