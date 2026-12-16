@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Barış Çiçeği</title>
+  <link rel="stylesheet" href="stil.css">
+</head>
+<body>
+  <main class="sayfa">
+    <header class="baslik">
+      <h1>Barış Çiçeği</h1>
+      <p class="alt">Toprak nemi, hava ve ışık; sensör kartından canlı</p>
+    </header>
+
+    <p id="demo-bandi" class="bant bant-demo" hidden>DEMO: sadece demo ölçümleri gösteriliyor</p>
+    <p id="uyari" class="bant bant-uyari" role="alert" hidden></p>
+
+    <section class="ozet" aria-label="Son durum">
+      <div id="durum-karti" class="durum" data-durum="">
+        <span class="durum-simge" aria-hidden="true"></span>
+        <div>
+          <p class="durum-etiket">Durum</p>
+          <p id="durum-adi" class="durum-adi">-</p>
+          <p id="son-zaman" class="durum-zaman">Son ölçüm: -</p>
+        </div>
+      </div>
+      <dl class="degerler">
+        <div><dt>Toprak nemi</dt><dd id="d-toprak">-</dd></div>
+        <div><dt>Hava sıcaklığı</dt><dd id="d-sicaklik">-</dd></div>
+        <div><dt>Hava nemi</dt><dd id="d-nem">-</dd></div>
+        <div><dt>VPD</dt><dd id="d-vpd">-</dd></div>
+        <div><dt>Işık</dt><dd id="d-isik">-</dd></div>
+      </dl>
+    </section>
+
+    <div class="suzgec" role="group" aria-label="Zaman aralığı">
+      <button type="button" data-aralik="48" aria-pressed="true">Son 48 saat</button>
+      <button type="button" data-aralik="dongu" aria-pressed="false">Tüm döngü</button>
+    </div>
+
+    <section id="grafikler" class="grafikler" aria-label="Grafikler"></section>
+
+    <details class="tablo-gorunumu">
+      <summary>Tablo olarak göster</summary>
+      <div class="tablo-kap">
+        <table>
+          <thead>
+            <tr><th>Zaman</th><th>Toprak (%)</th><th>Sıcaklık (°C)</th><th>Hava nemi (%)</th><th>VPD (kPa)</th><th>Işık (%)</th><th>Durum</th></tr>
+          </thead>
+          <tbody id="tablo-govde"></tbody>
+        </table>
+      </div>
+    </details>
+
+    <footer class="dip">
+      <p id="dip-not">Veri: Supabase <code>olcumler</code>. Saatler +03.</p>
+    </footer>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3.0.0/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
+  <script src="ayar.js"></script>
+  <script src="uygulama.js"></script>
+</body>
+</html>
