@@ -86,12 +86,12 @@ create policy "gozlem ekle" on public.gozlemler as permissive for insert to anon
 create policy "gozlem oku" on public.gozlemler as permissive for select to anon
   using (true);
 
--- Tablo yetkileri (14 Aralık'ta okunan hali):
+-- Tablo yetkileri:
 --   anon:          INSERT, REFERENCES, SELECT, TRIGGER
---   authenticated: REFERENCES, TRIGGER, TRUNCATE
+--   authenticated: REFERENCES, TRIGGER (TRUNCATE 15 Aralık'ta kaldırıldı, Edanur)
 revoke all on public.olcumler, public.fotograflar, public.gozlemler from anon, authenticated;
 grant select, insert, references, trigger on public.olcumler, public.fotograflar, public.gozlemler to anon;
-grant references, trigger, truncate on public.olcumler, public.fotograflar, public.gozlemler to authenticated;
+grant references, trigger on public.olcumler, public.fotograflar, public.gozlemler to authenticated;
 
 -- ============ Storage ============
 
