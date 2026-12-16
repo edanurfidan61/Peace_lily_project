@@ -138,6 +138,8 @@ Bu dosya Claude Code içindir. Kod PR'larının sırasını kişi kişi tanımla
 
 **Yapılacaklar**
 - Tek komutla `ml/sonuclar.md`: veri envanteri (kullanılabilir saatler, boşluklar), T7'nin MAE tablosu, T8'in karışıklık matrisi, Edge Impulse doğruluğu (varsa, kullanıcıdan).
+- Eşiğin günlere göre değişimi grafiği: 12 Ara'dan 20 Ara'ya her gün, o günün sonuna kadarki veriyle son model yeniden eğitilir; eşik ve B'nin o güne kadarki en düşük toprak değeri aynı grafikte çizilir (PNG, slayt için).
+- Kartın elle konmuş kuralının (%25 / %40) B'nin NORMAL satırlarında verdiği alarmların tablosu: SULA ve YAKINDA_SULA sayıları (kartın gönderdiği `durum`'dan).
 - Sınırlamalar bölümü: tek kullanılabilir sarkma olayı, 4 günlük boşluk, taşınma ve toprak sensörünün yeniden takılması, ısıtıcı. Ağacın toprak eşiği %0 ile en düşük NORMAL değer arasındaki boşluğun ortasıdır, o aralıkta veri yok; test başarısı bu yüzden yüksek çıkar ve eşiğin doğruluğunu göstermez. Not olarak: 1 Ara 14:29'da toprak ~%7 iken bitki dikti, sarkma birkaç saat sonra geldi (eğitim verisi değil; sensör sonradan yeniden takıldı).
 
 **Bitti sayılır**
@@ -305,6 +307,7 @@ Ayrıntı ve saatler `data/gozlem_gunlugu.csv`'de. Saatler +03.
 - 15 Aralık: T7'nin toprak nemi tahmininde B zamana göre bölünür (ilk günler eğitim, son günler test) ve "değişmez" tahminiyle karşılaştırılır.
 - 15 Aralık: B'de sunumdan önce sulanırsa, 5 Ara'daki gibi sulamadan `toparlandi` gözlemine kadar dışlanır; sonrası NORMAL.
 - 15 Aralık: Ağaç eksik değer desteğiyle eğitilir, boş girdili satır atılmaz (A'da VPD 350/365 satırda boş; kartta da VPD ve açılıştan sonraki ilk saatte eğim boş gelebilir). Ağaç VPD'yi ya da `nem_egimi`'ni dönem farkını izleyecek şekilde kullanırsa raporlanır, o girdi çıkarılır ve yeniden eğitilir; karar toprağa dayanmalı. C başlık dosyası boş değerleri sklearn ile aynı dala gönderir, eşitlik testi boş girdili satırları da kapsar.
+- 16 Aralık (Tolga ve Edanur, sunum): T11'e iki ek. (1) Eşiğin günlere göre değişimi: 12–20 Ara arasında her gün sonuna kadarki veriyle son model yeniden eğitilir; eşik ve B'nin o güne kadarki en düşük toprak değeri aynı grafikte. (2) Kartın elle konmuş kuralının (%25 / %40) B'nin NORMAL satırlarında verdiği SULA ve YAKINDA_SULA alarmlarının tablosu.
 
 ## Bekleyen kararlar
 
