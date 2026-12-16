@@ -141,6 +141,7 @@ Bu dosya Claude Code içindir. Kod PR'larının sırasını kişi kişi tanımla
 - Tek komutla `ml/sonuclar.md`: veri envanteri (kullanılabilir saatler, boşluklar), T7'nin MAE tablosu, T8'in karışıklık matrisi, Edge Impulse doğruluğu (varsa, kullanıcıdan).
 - Eşiğin günlere göre değişimi grafiği: 12 Ara'dan 20 Ara'ya her gün, o günün sonuna kadarki veriyle son model yeniden eğitilir; eşik ve B'nin o güne kadarki en düşük toprak değeri aynı grafikte çizilir (PNG, slayt için).
 - Kartın elle konmuş kuralının (%25 / %40) B'nin NORMAL satırlarında verdiği alarmların tablosu: SULA ve YAKINDA_SULA sayıları (kartın gönderdiği `durum`'dan).
+- Döngü 2'nin tamamını (ThingSpeak dahil, `data/islenmis/veri.csv`'den) gösteren toprak nemi grafiği; sulama, toparlanma, taşınma, ısıtıcı ve lamba olayları üstünde işaretli (PNG, slayt için).
 - Sınırlamalar bölümü: tek kullanılabilir sarkma olayı, 4 günlük boşluk, taşınma ve toprak sensörünün yeniden takılması, ısıtıcı. Ağacın toprak eşiği %0 ile en düşük NORMAL değer arasındaki boşluğun ortasıdır, o aralıkta veri yok; test başarısı bu yüzden yüksek çıkar ve eşiğin doğruluğunu göstermez. Not olarak: 1 Ara 14:29'da toprak ~%7 iken bitki dikti, sarkma birkaç saat sonra geldi (eğitim verisi değil; sensör sonradan yeniden takıldı).
 
 **Bitti sayılır**
