@@ -160,7 +160,7 @@ Kesildi: tüm veriyi CSV indirme düğmesi (eski T10; `veri_indir.py` zaten CSV 
 
 ### E1 Sensör kartı: kalibrasyon değerleri
 
-- [ ] Tamamlandı
+- [x] Tamamlandı
 - Hedef: 1 Aralık
 - Branch: `sensor/kalibrasyon`
 - PR başlığı: `sensor: kalibrasyon degerleri girildi`
@@ -179,7 +179,7 @@ Kesildi: tüm veriyi CSV indirme düğmesi (eski T10; `veri_indir.py` zaten CSV 
 
 ### E2 Kamera: NTP, ışığa göre mod ve gece flaşlı çekim
 
-- [ ] Tamamlandı
+- [x] Tamamlandı
 - Hedef: 2 Aralık
 - Branch: `kamera/ntp-mod-flas`
 - PR başlığı: `kamera: NTP, isiga gore mod ve gece flasli cekim`
@@ -199,7 +199,7 @@ Kesildi: tüm veriyi CSV indirme düğmesi (eski T10; `veri_indir.py` zaten CSV 
 
 ### E3 Kamera: kalibrasyon değerleri
 
-- [ ] Tamamlandı
+- [x] Tamamlandı
 - Hedef: 3 Aralık
 - Branch: `kamera/kalibrasyon`
 - PR başlığı: `kamera: gunduz ve gece kalibrasyon degerleri`
@@ -214,7 +214,7 @@ Kesildi: tüm veriyi CSV indirme düğmesi (eski T10; `veri_indir.py` zaten CSV 
 
 ### E4 Sensör kartı: Döngü 1 eşikleri ve Blynk
 
-- [ ] Tamamlandı
+- [x] Tamamlandı
 - Hedef: 7 Aralık (Döngü 2 başlamadan, tek yükleme)
 - Branch: `sensor/dongu1-esikler-blynk`
 - PR başlığı: `sensor: dongu 1 esikleri ve Blynk`
@@ -238,13 +238,13 @@ Kesildi: tüm veriyi CSV indirme düğmesi (eski T10; `veri_indir.py` zaten CSV 
 - **Gerekli:** Tolga'dan kart için C başlık dosyası (T7: karar ağacı ve kalan saat hesabı): 19 Aralık prova, son hali 20 Aralık akşamı
 
 **Yapılacaklar**
-- Başlık dosyası `include/`'a konur. `durumBelirle`: SULA / NORMAL ağaçtan gelir; ağaç NORMAL derken kalan saat `ESIK_YAKINDA_SAAT`'in (24) altındaysa YAKINDA_SULA. `ESIK_SULA_YUZDE` ve `ESIK_YAKINDA_YUZDE` kuralları ağaçla değişir. Kalan saat `sulaEsigineSaat(toprak, egim, dolu_saat)` ile: eğim son `KARAR_EGIM_PENCERE_SAAT` saatin eğimi, `dolu_saat` tampondaki ölçümlerin süresi. Kart yeniden başladıktan sonra pencerenin %75'i dolana kadar kalan saat boş kalır, YAKINDA_SULA çıkmaz; sunum sabahı yüklemeden sonra kart sadece NORMAL / SULA gösterir, kalan saat web'de görünür. Tampon için Tolga'nın önerisi Bekleyen kararlar'da.
-- `durumBelirle`: eğim güncellenince `durum` ve `sulaEsigineSaat` (kalan saat) yeniden hesaplanır (#3 incelemesi)
-- LCD satırları 16 karakteri aşmaz (#2 incelemesi)
+- Başlık dosyası (`ml/cikti/karar_modeli.h`) `include/`'a konur. `durumBelirle` SULA / NORMAL'i sadece ağaçtan (`agacSulaMi`) alır; `ESIK_SULA_YUZDE` ve `ESIK_YAKINDA_YUZDE` kuralları kalkar.
+- Kartta YAKINDA_SULA ve 48 saatlik tampon yok; kalan saat ve YAKINDA SULA web'de (T9) görünür. Gönderilen `nem_egimi` 6 saat kalır.
+- `durumBelirle`: eğim güncellenince `durum` yeniden hesaplanır (#3 incelemesi)
 - `BLYNK_TOKEN` boşsa Blynk gönderimi atlanır (#2 incelemesi)
 
 **Bitti sayılır**
-- Yükleme kontrol listesi tamam; LCD ağaca ve kalan saate göre doğru durumu gösteriyor.
+- Yükleme kontrol listesi tamam; LED ve seri ekran ağaca göre doğru durumu gösteriyor.
 
 ### E6 İki kart: demo modu
 
@@ -312,11 +312,11 @@ Ayrıntı ve saatler `data/gozlem_gunlugu.csv`'de. Saatler +03.
 - 16 Aralık: T7'nin toprak nemi bölmesi: B'nin zamanca son %30'u test; eğitim, bölme anından 24 saat (ufuk) önce biter, böylece eğitim hedefleri test dönemine taşmaz. MAE tablosuna üçüncü yöntem olarak "eğim uzatma" (o anki `nem_egimi` × 24 saat) eklenir; kartın kalan saati bu yöntemle hesaplandığı için asıl sınanan budur.
 - 16 Aralık: Eğim uzatma 6, 12, 24 ve 48 saatlik pencerelerle karşılaştırılır; testte en düşük MAE'yi veren pencere kalan saat için seçilir, `regresyon.json`'a ve `karar_modeli.h`'ye sabit olarak yazılır, web (T9) de bunu kullanır. Kalan saat ancak pencerenin en az %75'i dolu veriyle hesaplanır; kart yeniden başladıktan sonra bu süre dolana kadar kalan saat boş, YAKINDA_SULA çıkmaz. 16 Ara verisiyle seçilen pencere 48 saat (en az 36 saat veri).
 - 16 Aralık: Edanur ısıtıcıya ek olarak lamba ya da fan deneyebilir. `veri_hazirla.py` günlükteki "Lamba açıldı/kapatıldı" ve "Fan açıldı/kapatıldı" notlarından `isitici` gibi `lamba` ve `fan` sütunları üretir. Bunlar şimdilik model girdisi değildir.
+- 16 Aralık (Tolga'nın önerisi, Edanur onayladı): Kartta kalan saat tamponu yok (E5). Kart sunumda sadece ağaçla NORMAL / SULA gösterir; 15 Aralık'taki, kartın YAKINDA_SULA'yı kalan saatten alması kararı değişti. 48 saatlik tampon (5 dk'da bir 576 ölçüm, ~2,3 KB RTC belleği) sunumdan sonraya kalır. Kartın gönderdiği `nem_egimi` 6 saat olarak kalır. Kalan saat ve YAKINDA SULA sunumda web'de (T9) görünür.
 
 ## Bekleyen kararlar
 
 Bir karara ihtiyaç duyarsan tahmin etme, sor.
 
-- **Kartta kalan saat tamponu (E5)** (Tolga'nın önerisi, 16 Aralık; Edanur'un onayı bekleniyor): Kart sunumda sadece ağaçla NORMAL / SULA gösterir. 48 saatlik tampon (5 dk'da bir 576 ölçüm, ~2,3 KB RTC belleği) sunumdan sonraya kalır. Kartın gönderdiği `nem_egimi` 6 saat olarak kalır. Kalan saat ve YAKINDA SULA sunumda web'de (T9) görünür.
 - **T420'nin yeri:** Isıtıcı açıkken WiFi sinyali -82 dBm'den -92/-96 dBm'e düştü. T420'nin, ev WiFi'sini kaybetmeden kartlara yaklaştırılması değerlendirilecek.
 - Rapor teslim tarihi ve formatı (hocaya sorulacak)
