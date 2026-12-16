@@ -58,3 +58,8 @@ zaman,olay,miktar_ml,aciklama,yazan
 2026-12-14T20:30+03:00,not,,"Isıtıcı kapatıldı",Edanur
 2026-12-15T19:36+03:00,not,,"Isıtıcı açıldı, kademe 2 (1800 W)",Edanur
 2026-12-15T21:10+03:00,not,,"Isıtıcı kapatıldı",Edanur
+2026-12-16T20:00+03:00,not,,"Isıtıcı açıldı, kademe 2 (1800 W)",Edanur
+2026-12-16T20:00+03:00,not,,"Lamba açıldı, beyaz LED",Edanur
+2026-12-16T20:10+03:00,yer_degisti,,"Kamera USB'si çıkarılıp takıldı, kadraj kaydı; 20:31'de yeniden ayarlandı. 20:10-20:31 kareleri etiketlemede geçersiz. Saat yaklaşık",Edanur
+2026-12-16T22:00+03:00,not,,"Isıtıcı kapatıldı",Edanur
+2026-12-16T22:00+03:00,not,,"Lamba kapatıldı",Edanur
