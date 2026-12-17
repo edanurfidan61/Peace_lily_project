@@ -23,6 +23,7 @@
   const GECERSIZ_ARALIKLAR = [
     { bas: "2026-12-11T19:56:00+03:00", bit: "2026-12-11T21:54:00+03:00", bitDahil: false }, // kurulum
     { bas: "2026-12-11T23:45:00+03:00", bit: "2026-12-11T23:46:00+03:00", bitDahil: true }, // toprak sıçraması
+    { bas: "2026-12-12T00:06:00+03:00", bit: "2026-12-12T00:31:00+03:00", bitDahil: true }, // 00:30 kadraj ayarı sırasında
   ].map((a) => ({ bas: Date.parse(a.bas), bit: Date.parse(a.bit) + (a.bitDahil ? 60000 : 0) }));
   // DHT22'nin tam 0 °C ve %0 okuması ölçülemedi sayılır: hava ve VPD boş (ml/ayar.json > dht_sifir)
   const HAVA = ["hava_sicaklik", "hava_nem", "vpd_kpa"];
