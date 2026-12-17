@@ -133,7 +133,7 @@ Bu dosya Claude Code içindir. Kod PR'larının sırasını kişi kişi tanımla
 
 ### T11 ML: sonuç özeti
 
-- [ ] Tamamlandı
+- [x] Tamamlandı
 - Hedef: 20 Aralık
 - Branch: `ml/sonuclar`
 - PR başlığı: `ml: sonuc ozeti`
