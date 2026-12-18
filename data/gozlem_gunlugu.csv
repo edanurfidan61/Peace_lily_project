@@ -68,3 +68,8 @@ zaman,olay,miktar_ml,aciklama,yazan
 2026-12-18T10:33+03:00,not,,"Bitki alt kata geri getirildi, sensör kablosu takıldı. Toprak değeri %90'dan başlayıp ~15:00'e kadar inerek oturdu (%10,5); taşınma öncesi ~%20 ile aynı ölçekte olmayabilir.",Edanur
 2026-12-18T10:55+03:00,yer_degisti,,"Bitki eski yönüne çevrildi; elle kontrol: yapraklar dünkünden az dolgun.",Edanur
 2026-12-18T11:20+03:00,ilk_sarkma,,"Kamerada sarkma başladı (11:20-11:40), sarkma oranı 0,139 -> 0,23. 5 Ara'dan beri ilk gerçek sarkma.",Edanur
+2026-12-18T19:27+03:00,not,,"Isıtıcı açıldı (kademe 2). Her günkü 18:54 yerine 19:27'de açıldı.",Edanur
+2026-12-18T19:27+03:00,not,,"Lamba açıldı (beyaz ışık), ısıtıcıyla aynı saatlerde.",Edanur
+2026-12-18T19:40+03:00,not,,"Sarkma derinleşti: flaşlı gece karesinde yapraklar 10:50 karesine göre belirgin daha aşağıda. Toprak %8,1 (model SULA eşiği %9,8 altında; sensör 18 Ara'da yeniden oturduğu için ölçek kaymış olabilir).",Edanur
+2026-12-18T20:27+03:00,not,,"Isıtıcı kapatıldı.",Edanur
+2026-12-18T20:27+03:00,not,,"Lamba kapatıldı.",Edanur
