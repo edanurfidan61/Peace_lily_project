@@ -1,5 +1,5 @@
 {
-  "olusturma": "2026-12-16T15:58:14+03:00",
+  "olusturma": "2026-12-17T10:59:11+03:00",
   "veri_son": "2026-12-16T15:23:35+03:00",
   "kalan_saat": {
     "sula_esigi_toprak_yuzde": 9.800000190734863,
@@ -9,7 +9,7 @@
     "en_az_doluluk": 0.75,
     "olcum_araligi_dk": 5.0,
     "aciklama": "egim: son pencere_saat saatteki toprağa en küçük kareler eğimi (%/saat); dolu süre: penceredeki ölçüm sayısı x ölçüm aralığı. Dolu süre >= en_az_doluluk x pencere_saat, egim < egim_en_az ve toprak > eşik ise kalan saat = (toprak - eşik) / -egim. Ağaç SULA değilse ve kalan saat < esik_yakinda_saat ise YAKINDA_SULA.",
-    "agac_olusturma": "2026-12-16T15:28:29+03:00"
+    "agac_olusturma": "2026-12-17T10:59:05+03:00"
   },
   "toprak_tahmini": {
     "ufuk_saat": 24,
@@ -21,53 +21,53 @@
       "isitici"
     ],
     "katsayilar": {
-      "toprak_yuzde": 0.488430204850518,
-      "nem_egimi": -1.3994611098679954,
-      "vpd_kpa": 0.3020136201078591,
-      "isik_yuzde": 0.010226325370333189,
+      "toprak_yuzde": 0.5093258002468142,
+      "nem_egimi": -2.385244265905164,
+      "vpd_kpa": -3.413945006805592,
+      "isik_yuzde": 0.011730008933832359,
       "isitici": 0.0
     },
-    "sabit": 11.486268317640468,
+    "sabit": 13.337779328476444,
     "bolme": {
       "test_orani": 0.3,
       "bolme_ani": "2026-12-14T12:57+03:00",
-      "egitim_satir": 457,
+      "egitim_satir": 451,
       "test_satir": 319
     },
     "mae": {
       "regresyon": {
-        "egitim_mae": 0.667,
-        "egitim_satir": 457,
-        "test_mae": 2.513,
+        "egitim_mae": 0.623,
+        "egitim_satir": 451,
+        "test_mae": 1.758,
         "test_satir": 319
       },
       "degismez": {
-        "egitim_mae": 1.36,
-        "egitim_satir": 457,
+        "egitim_mae": 1.291,
+        "egitim_satir": 451,
         "test_mae": 1.902,
         "test_satir": 319
       },
       "egim_uzatma_6sa": {
-        "egitim_mae": 3.232,
-        "egitim_satir": 416,
+        "egitim_mae": 2.704,
+        "egitim_satir": 410,
         "test_mae": 4.54,
         "test_satir": 319
       },
       "egim_uzatma_12sa": {
-        "egitim_mae": 3.095,
-        "egitim_satir": 362,
+        "egitim_mae": 2.679,
+        "egitim_satir": 356,
         "test_mae": 3.29,
         "test_satir": 319
       },
       "egim_uzatma_24sa": {
-        "egitim_mae": 1.806,
-        "egitim_satir": 254,
+        "egitim_mae": 1.655,
+        "egitim_satir": 248,
         "test_mae": 2.284,
         "test_satir": 319
       },
       "egim_uzatma_48sa": {
-        "egitim_mae": 0.598,
-        "egitim_satir": 38,
+        "egitim_mae": 0.435,
+        "egitim_satir": 32,
         "test_mae": 0.769,
         "test_satir": 319
       }

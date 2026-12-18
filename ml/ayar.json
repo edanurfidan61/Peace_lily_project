@@ -61,6 +61,13 @@
       "bit_dahil": true,
       "gerekce": "Toprak %43,9 tek ölçümlük sıçrama (öncesi ve sonrası ~%28); sensöre dokunulmuş olabilir. ThingSpeak 23:45:59, Supabase 23:46:01.",
       "kaynak": "gozlem_gunlugu 2026-12-11T23:46"
+    },
+    {
+      "bas": "2026-12-12T00:06+03:00",
+      "bit": "2026-12-12T00:31+03:00",
+      "bit_dahil": true,
+      "gerekce": "Toprak %31,5-34,2 (öncesi ve sonrası ~%27-29); 12 Ara 00:30 kadraj ayarı sırasında, sensöre dokunulmuş olabilir. Edanur'un günlük notu bekleniyor.",
+      "kaynak": "Tolga ve Edanur kararı (17 Aralık); günlük notu bekleniyor, gelince bu alan güncellenecek"
     }
   ],
   "etiket_disi_araliklar": [

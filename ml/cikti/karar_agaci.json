@@ -1,5 +1,5 @@
 {
-  "olusturma": "2026-12-16T15:28:29+03:00",
+  "olusturma": "2026-12-17T10:59:05+03:00",
   "veri_son": "2026-12-16T15:23:35+03:00",
   "sklearn": "1.10.0",
   "agac": {
@@ -11,9 +11,9 @@
   "aciklama": "Eşik karşılaştırması: girdi <= esik ise sol dal. Boş (NaN) girdi bos_sola true ise sola gider. sklearn girdileri float32'ye çevirir; eşik float64 olarak saklanır.",
   "son_model": {
     "aciklama": "Karta gidecek model (T7: C başlık dosyası). Tüm etiketli satırlarla eğitildi.",
-    "satir": 1827,
+    "satir": 1821,
     "parcalar": {
-      "B": 1363,
+      "B": 1357,
       "A": 365,
       "kuru_4ara": 63,
       "kuru_5ara": 36
@@ -36,7 +36,7 @@
         "sol": 1,
         "sag": 2,
         "bos_sola": false,
-        "egitim_satir": 1827
+        "egitim_satir": 1821
       },
       {
         "dugum": 1,
@@ -46,7 +46,7 @@
       {
         "dugum": 2,
         "sinif": "NORMAL",
-        "egitim_satir": 1728
+        "egitim_satir": 1722
       }
     ]
   },
@@ -89,7 +89,7 @@
       }
     ],
     "test": {
-      "satir": 1399,
+      "satir": 1393,
       "dogruluk": 1.0,
       "karisiklik": {
         "SULA": {
@@ -98,7 +98,7 @@
         },
         "NORMAL": {
           "SULA": 0,
-          "NORMAL": 1363
+          "NORMAL": 1357
         }
       }
     }
