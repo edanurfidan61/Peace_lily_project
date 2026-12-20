@@ -3,13 +3,14 @@
 Girdi:  data/islenmis/veri.csv (python ml/veri_hazirla.py)
 Çıktı (ml/cikti/):
   karar_agaci.json                son model (karta gidecek; T7 ve web için) ve değerlendirme modeli
-  karar_agaci_rapor.md            eşikler, test karışıklık matrisi, kart karşılaştırması, B'nin gidişi
+  karar_agaci_rapor.md            eşikler, test karışıklık matrisleri, kart karşılaştırması, B'nin gidişi
   karar_agaci_degerlendirme.png   değerlendirme modelinin çizimi
   karar_agaci_son.png             son modelin çizimi (slayt için)
 
-İki model eğitilir (IMPLEMENTATION_PLAN.md > Alınan kararlar, 15 Aralık):
-  değerlendirme: eğitim 4 Ara kuru parça ve A, test 5 Ara kuru parça ve B (zamana göre bölme)
-  son model: tüm etiketli satırlar (B dahil); karta C başlık dosyası olarak bu gider (T7)
+İki model eğitilir (IMPLEMENTATION_PLAN.md > Alınan kararlar, 15 ve 20 Aralık):
+  değerlendirme: eğitim 4 Ara kuru parça ve A, test 5 Ara kuru parça ve B (zamana göre bölme);
+                 C parçası (18 Ara sarkması, sensör yeniden oturdu) ayrı tabloda test edilir
+  son model: tüm etiketli satırlar (B ve C dahil); karta C başlık dosyası olarak bu gider (T7)
 Eksik değerli satırlar atılmaz (sklearn'ün eksik değer desteği). Ağaç toprak dışında bir girdiyle
 bölerse o girdi çıkarılıp yeniden eğitilir: eğitimde sınıf ile dönem aynı olduğundan böyle bir bölme
 dönem farkını izler. Karar toprağa dayanır. Her adım rapora yazılır.
@@ -130,6 +131,16 @@ def dugumler(m, girdiler):
     return sonuc
 
 
+def sina(model, girdiler, test):
+    """Değerlendirme modelinin bir test kümesindeki tahmini: karışıklık matrisi, doğruluk, parça başına doğru."""
+    tahmin = pd.Series(model.predict(test[girdiler]), index=test.index)
+    karisiklik = pd.crosstab(pd.Categorical(test["karar"], SINIFLAR), pd.Categorical(tahmin, SINIFLAR),
+                             rownames=["gerçek"], colnames=["tahmin"], dropna=False)
+    dogru = tahmin == test["karar"]
+    return {"satir": len(test), "dogru": int(dogru.sum()), "dogruluk": float(dogru.mean()), "karisiklik": karisiklik,
+            "parca": dogru.groupby(test["parca"], sort=False).agg(["sum", "size"])}
+
+
 def egim_ve_gecis(b, esikler):
     """B'nin son ölçümü, son B_EGIM_SAAT saatteki eğimi (en küçük kareler, %/saat) ve bu eğimle her eşiğe iniş zamanı."""
     son_t, son = b["zaman"].iloc[-1], float(b["toprak_yuzde"].iloc[-1])
@@ -165,17 +176,14 @@ def main():
     v = pd.read_csv(VERI)
     v["zaman"] = pd.to_datetime(v["zaman"], utc=True, format="ISO8601").dt.tz_convert(TR)
     e = v[v["karar"].notna()].copy()
-    egitim, test = e[e["bolum"] == "egitim"], e[e["bolum"] == "test"]
+    egitim, test, ek_test = e[e["bolum"] == "egitim"], e[e["bolum"] == "test"], e[e["bolum"] == "ek_test"]
 
     deg = egit(egitim, "Değerlendirme modeli")
     son = egit(e, "Son model")
 
-    # Test (değerlendirme modeli)
-    tahmin = pd.Series(deg["model"].predict(test[deg["girdiler"]]), index=test.index)
-    karisiklik = pd.crosstab(pd.Categorical(test["karar"], SINIFLAR), pd.Categorical(tahmin, SINIFLAR),
-                             rownames=["gerçek"], colnames=["tahmin"], dropna=False)
-    dogruluk = float((tahmin == test["karar"]).mean())
-    parca_dogruluk = (tahmin == test["karar"]).groupby(test["parca"], sort=False).agg(["sum", "size"])
+    # Test (değerlendirme modeli): 5 Ara kuru + B ve ayrı tabloda C
+    t1 = sina(deg["model"], deg["girdiler"], test)
+    t2 = sina(deg["model"], deg["girdiler"], ek_test) if len(ek_test) else None
 
     # Kartın kuralı: gönderdiği durum ile karar aynı satırlarda
     k = e[e["durum"].notna()].copy()
@@ -213,9 +221,13 @@ def main():
                     "sklearn girdileri float32'ye çevirir; eşik float64 olarak saklanır.",
         "son_model": model_json(son, "Karta gidecek model (T7: C başlık dosyası). Tüm etiketli satırlarla eğitildi."),
         "degerlendirme_modeli": {
-            **model_json(deg, "Eğitim 4 Ara kuru parça ve A, test 5 Ara kuru parça ve B."),
-            "test": {"satir": len(test), "dogruluk": dogruluk,
-                     "karisiklik": {g: karisiklik.loc[g].to_dict() for g in SINIFLAR}},
+            **model_json(deg, "Eğitim 4 Ara kuru parça ve A, test 5 Ara kuru parça ve B; ek test C (ayrı tablo)."),
+            "test": {"satir": t1["satir"], "dogruluk": t1["dogruluk"],
+                     "karisiklik": {g: t1["karisiklik"].loc[g].to_dict() for g in SINIFLAR}},
+            "ek_test": None if t2 is None else {
+                "parcalar": ek_test["parca"].value_counts().to_dict(), "satir": t2["satir"], "dogruluk": t2["dogruluk"],
+                "karisiklik": {g: t2["karisiklik"].loc[g].to_dict() for g in SINIFLAR},
+                "aciklama": "C: 18 Ara sarkması; toprak sensörü 18 Ara'da yeniden oturdu, B ile aynı ölçekte olmayabilir."},
         },
     }
     (CIKTI / "karar_agaci.json").write_text(json.dumps(j, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -250,9 +262,14 @@ def main():
         *model_md(deg, "Değerlendirme modeli (zamana göre bölme)"),
         *model_md(son, "Son model (karta gidecek)"),
         "## Test (değerlendirme modeli: 5 Ara kuru parça ve B)", "",
-        f"Doğruluk: {dogruluk:.3f} ({int((tahmin == test['karar']).sum())}/{len(test)})", "",
-        md_tablo(karisiklik), "",
-        md_tablo(parca_dogruluk.rename(columns={"sum": "doğru", "size": "satır"})), "",
+        f"Doğruluk: {t1['dogruluk']:.3f} ({t1['dogru']}/{t1['satir']})", "",
+        md_tablo(t1["karisiklik"]), "",
+        md_tablo(t1["parca"].rename(columns={"sum": "doğru", "size": "satır"})), "",
+        *(["## Ek test (değerlendirme modeli: C)", "",
+           "C 18 Ara 15:00'ten sonraki SULA satırlarıdır (ilk_sarkma 18 Ara 11:20). Toprak sensörü 18 Ara'da yeniden "
+           "oturduğu için C'nin toprak yüzdeleri B ile aynı ölçekte olmayabilir; bu yüzden ayrı tabloda.", "",
+           f"Doğruluk: {t2['dogruluk']:.3f} ({t2['dogru']}/{t2['satir']})", "",
+           md_tablo(t2["karisiklik"]), ""] if t2 is not None else []),
         "## Kartın kuralıyla karşılaştırma (ek tablo)", "",
         f"Kartın gönderdiği `durum` ile `karar`, aynı satırlarda ({len(k)} satır). Kartın kuralı ikiye indirilince "
         f"(SULA / değil) etiketle aynı olan satır oranı: {kart_uyum:.3f}.", "",
@@ -262,22 +279,27 @@ def main():
         f"- Son {B_EGIM_SAAT} saatteki eğim: {gidis['egim']:.4f} %/saat ({gidis['egim'] * 24:.2f} puan/gün, {gidis['satir']} ölçüm)",
         *[f"- Bu eğimle {ad} eşiğine iniş: {g}" for ad, g in gidis["gecis"].items()], "",
         "## Notlar", "",
-        "- Toprak eşiği %0 ile en düşük NORMAL değer arasındaki boşluğun ortasıdır; o aralıkta veri yok. "
-        "Test başarısı bu yüzden yüksek çıkar, eşiğin doğruluğunu göstermez.",
+        *[f"- {ad} modelinin toprak eşiği, eğitimdeki en yüksek SULA (%{r['en_yuksek_sula']:.1f}) ile en düşük NORMAL "
+          f"(%{r['en_dusuk_normal']:.1f}) toprak arasındaki boşluktadır; o aralıkta veri yok." for ad, r in
+          (("Değerlendirme", deg), ("Son", son))],
+        "- Test başarısı bu yüzden yüksek çıkar, eşiğin doğruluğunu göstermez.",
         "- Eşik yorumlanırken: günlükte 1 Ara 14:29'da toprak ~%7 iken bitki dikti, sarkma birkaç saat sonra geldi "
         "(eğitim verisi değil; sensör sonradan yeniden takıldı).",
         "- Eğitimde sınıf ile dönem aynıdır (SULA yalnız kuru parçalarda, NORMAL yalnız A ve B'de); toprak dışı bir "
         "bölme bu yüzden dönem farkını izler ve girdi çıkarılır.",
         "- Döngü 2'de kartın `durum`'u 5 dk önceki eğimle hesaplandı (`durumBelirle` gecikmesi, E5'te düzeltilecek). "
         "Kartın eşikleri dönem dönem değişti (E4 yüklemesi 7 Ara).",
-        "- Son model en son veriyle (B dahil) yeniden eğitilir: 19 Aralık prova, son eğitim 20 Aralık akşamı; "
+        "- Son model en son veriyle (B ve C dahil) yeniden eğitilir: 19 Aralık prova, son eğitim 20 Aralık akşamı; "
         "karta giden başlık dosyası 20 Aralık akşamki haldir (T7).",
     ]
     (CIKTI / "karar_agaci_rapor.md").write_text("\n".join(md) + "\n", encoding="utf-8")
 
     print(f"\nDeğerlendirme modeli: girdiler {deg['girdiler']}, eşik {deg['esik']}, eğitimde en düşük NORMAL {deg['en_dusuk_normal']}")
-    print(f"Son model:            girdiler {son['girdiler']}, eşik {son['esik']}, eğitimde en düşük NORMAL {son['en_dusuk_normal']}")
-    print(f"Test doğruluğu: {dogruluk:.3f} ({len(test)} satır)\n{karisiklik.to_string()}")
+    print(f"Son model:            girdiler {son['girdiler']}, eşik {son['esik']}, eğitimde en düşük NORMAL {son['en_dusuk_normal']}, "
+          f"en yüksek SULA {son['en_yuksek_sula']}")
+    print(f"Test (5 Ara kuru + B) doğruluğu: {t1['dogruluk']:.3f} ({t1['satir']} satır)\n{t1['karisiklik'].to_string()}")
+    if t2 is not None:
+        print(f"Ek test (C) doğruluğu: {t2['dogruluk']:.3f} ({t2['satir']} satır)\n{t2['karisiklik'].to_string()}")
     print(f"B: son {kisa(gidis['son_zaman'])} %{gidis['son']:.1f}, son {B_EGIM_SAAT} sa eğim {gidis['egim']:.4f} %/sa")
     for ad, g in gidis["gecis"].items():
         print(f"   {ad} eşiğine iniş: {g}")
