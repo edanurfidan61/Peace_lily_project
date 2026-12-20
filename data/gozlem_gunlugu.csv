@@ -73,3 +73,6 @@ zaman,olay,miktar_ml,aciklama,yazan
 2026-12-18T19:40+03:00,not,,"Sarkma derinleşti: flaşlı gece karesinde yapraklar 10:50 karesine göre belirgin daha aşağıda. Toprak %8,1 (model SULA eşiği %9,8 altında; sensör 18 Ara'da yeniden oturduğu için ölçek kaymış olabilir).",Edanur
 2026-12-18T20:27+03:00,not,,"Isıtıcı kapatıldı.",Edanur
 2026-12-18T20:27+03:00,not,,"Lamba kapatıldı.",Edanur
+2026-12-19T19:25+03:00,not,,"Ev WiFi'si kesildi (modem DHCP takıldı, yeniden başlatıldı); 19:25-20:01 arası buluta veri gitmedi, kamera kareleri sadece SD'de.",Edanur
+2026-12-19T20:01+03:00,not,,"WiFi geri geldi, veri akışı normal.",Edanur
+2026-12-20T13:10+03:00,not,,"19 ve 20 Ara'da ısıtıcı ve lamba açılmadı, sulama yok. Bitki solmuş (sarkma oranı 0,37), toprak %3,4.",Edanur
