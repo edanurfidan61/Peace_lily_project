@@ -51,10 +51,9 @@
 // LDR: ışık arttıkça ham değer düşüyor (1 Aralık 2026: elle kapalı 4095, oda ~320; bkz. data/kalibrasyon.md).
 #define LDR_TERS 1
 
-// ---------- Kural tabanlı durum makinesi eşikleri (Döngü 1'den sonra güncelle) ----------
-#define ESIK_SULA_YUZDE          25.0   // bunun altı: SULA
-#define ESIK_YAKINDA_YUZDE       40.0   // bunun altı: YAKINDA_SULA
-#define ESIK_YAKINDA_SAAT        24.0   // eğime göre SULA eşiğine bu kadar saatten az kaldıysa: YAKINDA_SULA
+// ---------- Durum ve eğim ----------
+// SULA / NORMAL kararı ve SULA eşiği karar ağacındadır: include/karar_modeli.h
+// (ml/cikti/karar_modeli.h'nin kopyası, KARAR_SULA_ESIGI). YAKINDA_SULA ve kalan saat web'de.
 #define SULAMA_ALGILAMA_ARTIS    15.0   // nem iki yerel ölçüm arasında bu kadar artarsa "sulandı"
 #define EGIM_PENCERE_SAAT         6.0   // eğim son 6 saatten hesaplanır
 #define EGIM_PENCERE_OLCUM (int)(EGIM_PENCERE_SAAT * 3600 / BULUT_ARALIGI_SN)
