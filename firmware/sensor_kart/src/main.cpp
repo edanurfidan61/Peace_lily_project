@@ -42,13 +42,15 @@
 #warning "secrets.h bulunamadi, secrets.example.h kullaniliyor. Ag gonderimi calismaz."
 #include "secrets.example.h"
 #endif
+#include "karar_modeli.h"   // ml/cikti/karar_modeli.h'nin kopyası (T7 karar ağacı), elle değiştirme
 
 // ---------- Durumlar ----------
-// SULAMA (sarkmış ama ıslak) kararı kamera sınıflandırmasını gerektirdiği için
-// sunucu/ML tarafında verilir; bu kart 0-2 arasını üretir.
-enum Durum : uint8_t { NORMAL = 0, YAKINDA_SULA = 1, SULA = 2 };
-const char *DURUM_ADI[] = {"NORMAL", "YAKINDA_SULA", "SULA"};
-const char *DURUM_LCD[] = {"IYI   ", "YAKINDA", "SULA! "};
+// Kart sadece SULA / NORMAL üretir; kararı karar ağacı (agacSulaMi) verir.
+// 1 (YAKINDA_SULA) kalan saatten gelir ve web'de hesaplanır (48 saatlik eğim); kart göndermez.
+// SULAMA (sarkmış ama ıslak) kararı kamera sınıflandırmasını gerektirdiği için kartta yok.
+enum Durum : uint8_t { NORMAL = 0, SULA = 2 };
+const char *durumAdi(Durum d) { return d == SULA ? "SULA" : "NORMAL"; }
+const char *durumLcd(Durum d) { return d == SULA ? "SULA! " : "IYI   "; }
 
 struct Olcum {
   int toprakHam = -1;
@@ -59,7 +61,6 @@ struct Olcum {
   float isikYuzde = NAN;
   float vpdKpa = NAN;     // havanın kurutma gücü, hava sıcaklığı ve neminden
   float nemEgimi = NAN;   // %/saat, son 6 saat
-  float sulaEsigineSaat = NAN;
   Durum durum = NORMAL;
   int rssi = 0;
 };
@@ -191,19 +192,10 @@ float nemEgimiHesapla() {
   return payda == 0 ? NAN : (n * sxy - sx * sy) / payda;
 }
 
+// SULA / NORMAL kararı sadece karar ağacından (karar_modeli.h). Eğim güncellenince de çağrılır.
 void durumBelirle(Olcum &o) {
   o.nemEgimi = sonEgim;
-  if (!isnan(o.nemEgimi) && o.nemEgimi < -0.01f && o.toprakYuzde > ESIK_SULA_YUZDE)
-    o.sulaEsigineSaat = (o.toprakYuzde - ESIK_SULA_YUZDE) / -o.nemEgimi;
-
-  if (o.toprakYuzde <= ESIK_SULA_YUZDE) {
-    o.durum = SULA;
-  } else if (o.toprakYuzde <= ESIK_YAKINDA_YUZDE ||
-             (!isnan(o.sulaEsigineSaat) && o.sulaEsigineSaat <= ESIK_YAKINDA_SAAT)) {
-    o.durum = YAKINDA_SULA;
-  } else {
-    o.durum = NORMAL;
-  }
+  o.durum = agacSulaMi(o.toprakYuzde, o.nemEgimi, o.vpdKpa, o.isikYuzde) ? SULA : NORMAL;
 }
 
 // ================= LED, buzzer, LCD (internetsiz çalışır) =================
@@ -218,7 +210,6 @@ void ledGuncelle() {
   if (millis() < sulamaMesajiBitis) { ledYak(0, 0, 1); return; }        // mavi: su geldi
   switch (son.durum) {
     case NORMAL:       ledYak(0, 1, 0); break;                          // yeşil
-    case YAKINDA_SULA: ledYak(1, 1, 0); break;                          // sarı
     case SULA:         ledYak((millis() / 500) % 2, 0, 0); break;       // kırmızı, yanıp söner
   }
 }
@@ -245,7 +236,6 @@ void bip(int frekans, int sureMs) {
   delay(60);
 }
 
-void sesYakindaSula() { if (sesIzinli()) bip(1500, 120); }
 void sesSula()        { if (sesIzinli()) { bip(2000, 150); bip(2000, 150); bip(2000, 150); } }
 void sesSulandi()     { if (sesIzinli()) { bip(1047, 120); bip(1319, 120); bip(1568, 250); } }  // do-mi-sol
 
@@ -265,16 +255,11 @@ void lcdGuncelle() {
     lcdYaz(1, "Tesekkurler :)");
     return;
   }
-  lcdYaz(0, "Toprak %" + String(son.toprakYuzde, 0) + " " + DURUM_LCD[son.durum]);
+  lcdYaz(0, "Toprak %" + String(son.toprakYuzde, 0) + " " + durumLcd(son.durum));
   switch ((millis() / 3000) % 3) {
     case 0: lcdYaz(1, "Hava " + String(son.havaSicaklik, 1) + "C %" + String(son.havaNem, 0)); break;
     case 1: lcdYaz(1, "Isik %" + String(son.isikYuzde, 0) + " VPD " + String(son.vpdKpa, 2)); break;
-    case 2:
-      if (!isnan(son.sulaEsigineSaat) && son.durum != SULA)
-        lcdYaz(1, "Sula: ~" + String(son.sulaEsigineSaat, 0) + " saat");
-      else
-        lcdYaz(1, WiFi.status() == WL_CONNECTED ? "Bulut: bagli" : "Bulut: yok");
-      break;
+    case 2: lcdYaz(1, WiFi.status() == WL_CONNECTED ? "Bulut: bagli" : "Bulut: yok"); break;
   }
 }
 
@@ -591,8 +576,12 @@ void supabaseGonder(const Olcum &o) {
 
 // Blynk HTTP API (BLYNK_SUNUCU). Sanal pinler: V0 toprak, V1 hava sıcaklığı, V2 hava nemi,
 // V3 ışık, V4 VPD (kPa), V5 boş, V6 durum.
-// Olay kodları ("yakinda_sula", "sula", "sulandi") Blynk şablonunda tanımlanmalı.
+// Olay kodları ("sula", "sulandi") Blynk şablonunda tanımlanmalı.
+// BLYNK_TOKEN boşsa (secrets.h) Blynk'e hiç istek gitmez.
+bool blynkAcik() { return HEDEF_BLYNK && strlen(BLYNK_TOKEN) > 0; }
+
 void blynkOlay(const char *kod) {
+  if (!blynkAcik()) return;
   String e = "https://" BLYNK_SUNUCU "/external/api/logEvent?token=" + String(BLYNK_TOKEN) + "&code=" + kod;
   Serial.printf("Blynk olay %s: %d\n", kod, httpsIstek("GET", e, "", nullptr));
 }
@@ -603,6 +592,7 @@ void blynkPin(String &u, int pin, float v, int basamak) {
 }
 
 void blynkGonder(const Olcum &o) {
+  if (!blynkAcik()) { Serial.println("Blynk: token yok, atlandi"); return; }
   String u = "https://" BLYNK_SUNUCU "/external/api/batch/update?token=" + String(BLYNK_TOKEN);
   blynkPin(u, 0, o.toprakYuzde, 1);
   blynkPin(u, 1, o.havaSicaklik, 2);
@@ -680,14 +670,14 @@ small{display:block;margin-top:12px;color:#667;line-height:1.5}
 </div>
 <small id="alt"></small>
 <script>
-const AD=["NORMAL","YAKINDA SULA","SULA"];
+const AD={0:"NORMAL",2:"SULA"};
 const f=(v,b,s)=>v===null?"-":v.toFixed(b)+s;
 async function yenile(){
  try{
   const d=await (await fetch("/veri",{cache:"no-store"})).json();
   const e=document.getElementById("durum");
   e.className="d"+d.durum;
-  e.textContent=AD[d.durum]+(d.sula_esigine_saat!==null&&d.durum<2?" · SULA eşiğine ~"+d.sula_esigine_saat.toFixed(0)+" sa":"");
+  e.textContent=AD[d.durum];
   toprak.textContent=f(d.toprak_yuzde,0," %");
   hava.textContent=f(d.hava_sicaklik,1," °C");
   nem.textContent=f(d.hava_nem,0," %");
@@ -713,7 +703,6 @@ void yerelVeri() {
   j += ",\"isik_yuzde\":" + sayi(son.isikYuzde, 1);
   j += ",\"vpd_kpa\":" + sayi(son.vpdKpa, 3);
   j += ",\"nem_egimi\":" + sayi(son.nemEgimi, 3);
-  j += ",\"sula_esigine_saat\":" + sayi(son.sulaEsigineSaat, 1);
   j += ",\"durum\":" + String((int)son.durum);
   j += ",\"wifi\":\"" + WiFi.SSID() + "\"";
   j += ",\"rssi\":" + String(WiFi.RSSI());
@@ -734,7 +723,7 @@ void yazdir(const Olcum &o) {
   strncpy(sonOlcumZamani, zaman, sizeof(sonOlcumZamani) - 1);
   Serial.printf("[%s] toprak ham=%d (%%%.1f)  hava=%.1fC %%%.0f  isik ham=%d (%%%.0f)  VPD=%.2f  egim=%.2f%%/sa  -> %s\n",
                 zaman, o.toprakHam, o.toprakYuzde, o.havaSicaklik, o.havaNem, o.isikHam, o.isikYuzde,
-                o.vpdKpa, o.nemEgimi, DURUM_ADI[o.durum]);
+                o.vpdKpa, o.nemEgimi, durumAdi(o.durum));
 }
 
 void i2cTara() {
@@ -771,12 +760,13 @@ void yerelTur() {
     sonBulut = 0;  // grafikte sıçrama hemen görünsün diye hemen gönder
 #endif
   } else if (son.durum != oncekiDurum && !ilkTur) {
-    if (son.durum == YAKINDA_SULA) sesYakindaSula();
-    if (son.durum == SULA) { sesSula(); sonHatirlatma = millis(); }
+    if (son.durum == SULA) {
+      sesSula();
+      sonHatirlatma = millis();
 #if !TEST_MODU
-    if (HEDEF_BLYNK && son.durum != NORMAL && wifiBagli())
-      blynkOlay(son.durum == SULA ? "sula" : "yakinda_sula");
+      if (HEDEF_BLYNK && wifiBagli()) blynkOlay("sula");
 #endif
+    }
   } else if (son.durum == SULA && millis() - sonHatirlatma >= SULA_HATIRLATMA_DK * 60000UL) {
     sesSula();
     sonHatirlatma = millis();
@@ -889,7 +879,7 @@ void loop() {
     if (sonBulut == 0) sonBulut = 1;
     tamponaEkle(son.toprakYuzde);
     sonEgim = nemEgimiHesapla();
-    son.nemEgimi = sonEgim;
+    durumBelirle(son);   // yeni eğimle durum yeniden hesaplanır (geçiş sesi/olayı sonraki yerel turda)
     bulutaGonder(son);
   }
   wifiBakim();
