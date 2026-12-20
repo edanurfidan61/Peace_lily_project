@@ -5,7 +5,7 @@
 #define TEST_MODU 0
 // DEMO_MODU 1: sunum günü. 3 sn'de bir yerel ölçüm, 20 sn'de bir buluta gönderim,
 // buzzer sessiz saat tanımaz, SULA hatırlatması her dakika.
-#define DEMO_MODU 0
+#define DEMO_MODU 1
 
 // ---------- Pinler (değiştirmeden önce Edanur'a sor) ----------
 #define PIN_DHT          4   // DHT22 DATA
