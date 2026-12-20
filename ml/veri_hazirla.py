@@ -6,6 +6,7 @@ Girdi:  data/raw/thingspeak.csv, data/raw/olcumler.csv (tools/veri_indir.py), da
 
 Sütunlar: zaman (+03), kaynak, toprak_yuzde, hava_sicaklik, hava_nem, isik_yuzde, vpd_kpa, nem_egimi,
 durum (kartın gönderdiği), isitici, lamba, fan (0/1, bilinmiyorsa boş), parca, bolum, karar.
+bolum: egitim, test ya da ek_test (C; değerlendirme modelinin ayrı test tablosu, son modele girer).
 Geçersiz ölçümler ve demo satırları tabloda yoktur. Etiket dışı satırlar (ör. 5 Ara sulamadan
 toparlanmaya kadar) tabloda kalır, karar'ı boştur; nem_egimi hesabında kullanılırlar.
 
@@ -146,6 +147,21 @@ def gunlugu_denetle(ayar, gunluk):
                 sys.exit(f"ayar.json: {p['ad']} {uc} {t} günlükte '{olay}' olayıyla eşleşmiyor")
             print(f"Günlük: {p['ad']} {uc} {kisa(t)} = '{olay}' olayı, uyumlu")
 
+    # Kendi sarkma olayına dayanan parça (C): olay günlükte ilk_sarkma olarak olmalı
+    parca_sarkma = {}
+    for p in ayar["parcalar"]:
+        if p.get("sarkma_olayi"):
+            t = an(p["sarkma_olayi"])
+            if not ((gunluk["olay"] == "ilk_sarkma") & (gunluk["zaman"] == t)).any():
+                sys.exit(f"ayar.json: {p['ad']} sarkma_olayi {t} günlükte 'ilk_sarkma' olayıyla eşleşmiyor")
+            parca_sarkma[t] = p["ad"]
+        # Sona kadar açık bir SULA parçasında sulama olduysa parça sulamada bitmeli
+        if p["karar"] == "SULA" and p["bit"] is None:
+            s = gunluk.loc[(gunluk["olay"] == "sulama") & (gunluk["zaman"] >= an(p["bas"])), "zaman"]
+            if len(s):
+                sys.exit(f"ayar.json: {p['ad']} (SULA) sona kadar açık ama günlükte {kisa(s.min())} sulama var; "
+                         f"{p['ad']}'nin bit'i sulama olmalı")
+
     b_bas = an(next(p for p in ayar["parcalar"] if p["ad"] == "B")["bas"])
     sayilmayan = [an(e["zaman"]) for e in ayar["etiket_baslangici_sayilmayan"]]
     b_sarkma = an(ayar["b_sarkma"]) if ayar.get("b_sarkma") else None
@@ -154,6 +170,8 @@ def gunlugu_denetle(ayar, gunluk):
             print(f"Günlük: {kisa(z)} ilk_sarkma etiket başlangıcı sayılmadı (ayar.json)")
         elif b_sarkma is not None and z == b_sarkma:
             print(f"Günlük: {kisa(z)} ilk_sarkma B'de SULA başlangıcı (ayar.json b_sarkma)")
+        elif z in parca_sarkma:
+            print(f"Günlük: {kisa(z)} ilk_sarkma {parca_sarkma[z]} parçasının dayanağı (ayar.json sarkma_olayi)")
         else:
             print(f"UYARI: günlükte B'de yeni ilk_sarkma {kisa(z)}. Fotoğrafla doğrulanırsa ayar.json "
                   f"b_sarkma'ya, doğrulanmazsa etiket_baslangici_sayilmayan'a girilmeli")
