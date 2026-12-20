@@ -63,10 +63,13 @@ Supabase ──► web/ (canlı izleme, gözlem formu)
    pip install -r tools/requirements.txt
    python tools/veri_indir.py
    ```
-5. **Web (yerelde):**
+5. **Web (yerel ağda, telefondan):** `web/ayar.example.js`'i `web/ayar.js` adıyla kopyala, Supabase URL'sini ve publishable anahtarı yaz (`web/ayar.js` git'e girmez). Sonra **sadece `web/` klasörünü** servis et:
    ```bash
-   python -m http.server -d web 8000
+   python -m http.server -d web 8000 --bind 0.0.0.0
    ```
+   Telefon aynı WiFi'de `http://<bilgisayarın-yerel-ip>:8000` adresini açar (IP: `ipconfig` > IPv4). Windows güvenlik duvarı sorarsa sadece özel ağa izin ver. Sayfa `?demo=1` ile sadece demo ölçümlerini gösterir.
+
+   **Repo kökünü asla servis etme** (`-d web` olmadan çalıştırma): `.env` ve kartların `secrets.h` dosyaları ağdaki herkese açılır.
 
 ## Geliştirme
 

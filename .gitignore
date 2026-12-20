@@ -1,6 +1,7 @@
 # Gizli bilgiler
 .env
 **/include/secrets.h
+web/ayar.js
 
 # Ham ve işlenmiş veri (indirilir, commit'lenmez)
 data/raw/*
