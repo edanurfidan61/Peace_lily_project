@@ -115,22 +115,6 @@ Bu dosya Claude Code içindir. Kod PR'larının sırasını kişi kişi tanımla
 **Bitti sayılır**
 - Sayfa telefonda açılıyor; son ölçüm zamanı ve son değerler Supabase'deki son satırla aynı.
 
-### T9 Web: tahmini kalan saat kartı
-
-- [ ] Tamamlandı
-- Hedef: 19 Aralık
-- Branch: `web/kalan-saat`
-- PR başlığı: `web: tahmini kalan saat karti`
-- **Gerekli:** T7'nin JSON dosyası
-
-**Yapılacaklar**
-- Son ölçümden ve `regresyon.json`'daki SULA eşiği ve kalan saat penceresiyle tahmini kalan saat: pencerenin eğimi Supabase'deki ölçümlerden hesaplanır; pencerenin en az %75'i dolu değilse kalan saat gösterilmez
-- Durum SULA ise kart "şimdi sula" gösterir
-- Kalan saat 24'ün (`ESIK_YAKINDA_SAAT`) altına inince web YAKINDA SULA gösterir
-
-**Bitti sayılır**
-- Karttaki sayı, aynı girdilerle `regresyon.py`'nin verdiği sonuçla aynı.
-
 ### T11 ML: sonuç özeti
 
 - [x] Tamamlandı
@@ -147,6 +131,22 @@ Bu dosya Claude Code içindir. Kod PR'larının sırasını kişi kişi tanımla
 
 **Bitti sayılır**
 - Özet tek komutla üretiliyor.
+
+### T9 Web: tahmini kalan saat kartı
+
+- [ ] Tamamlandı
+- Hedef: sunumdan sonra (20 Aralık kararı)
+- Branch: `web/kalan-saat`
+- PR başlığı: `web: tahmini kalan saat karti`
+- **Gerekli:** T7'nin JSON dosyası
+
+**Yapılacaklar**
+- Son ölçümden ve `regresyon.json`'daki SULA eşiği ve kalan saat penceresiyle tahmini kalan saat: pencerenin eğimi Supabase'deki ölçümlerden hesaplanır; pencerenin en az %75'i dolu değilse kalan saat gösterilmez
+- Durum SULA ise kart "şimdi sula" gösterir
+- Kalan saat 24'ün (`ESIK_YAKINDA_SAAT`) altına inince web YAKINDA SULA gösterir
+
+**Bitti sayılır**
+- Karttaki sayı, aynı girdilerle `regresyon.py`'nin verdiği sonuçla aynı.
 
 ### Vakit kalırsa (sırayla, kullanıcı isteyince)
 
@@ -280,8 +280,10 @@ Ayrıntı ve saatler `data/gozlem_gunlugu.csv`'de. Saatler +03.
   - **A parçası:** 5 Ara 14:51 – 7 Ara 18:26. Ölçümler ThingSpeak'te; Supabase'de sadece son 1,5 saat.
   - **Boşluk:** 7 Ara 18:26 – 11 Ara 19:56. T420 interneti paylaşmadı; iki karttan da veri yok, kamera da çekmedi.
   - 11 Ara 18:00'de düzenek dedenin katına taşındı, toprak sensörü yeniden takıldı. 11 Ara 19:56–21:54 kurulum ölçümleri geçersiz. A ve B'nin toprak yüzdeleri aynı ölçekte değil.
-  - **B parçası:** 11 Ara 21:54'ten sunuma kadar (Supabase ve ThingSpeak). Günlükte ilk sarkma 12 Ara 00:45 (taşınmanın etkisi olabilir); etiket başlangıcı sayılmaz (15 Aralık).
+  - **B parçası:** 11 Ara 21:54 – 17 Ara 21:55 (Supabase ve ThingSpeak). Günlükte ilk sarkma 12 Ara 00:45 (taşınmanın etkisi olabilir); etiket başlangıcı sayılmaz (15 Aralık).
   - 13 Ara 21:24'ten itibaren ısıtıcı kullanılıyor; açma/kapama saatleri günlükte.
+  - 17 Ara 21:55'te bitki gece için mutfağa taşındı, toprak sensörünün kablosu ayrıktı; 18 Ara 10:33'te takıldı, değer ~15:00'te oturdu. 17 Ara 21:55 – 18 Ara 15:00 geçersiz.
+  - **C parçası:** 18 Ara 15:00'ten sunuma kadar. İlk sarkma 18 Ara 11:20 (kamerada sarkma oranı 0,139 → 0,23). Sensör yeniden oturduğu için B ile aynı ölçekte olmayabilir.
 - **Fotoğraflar:** SD'de 5 Ara 14:14'ten itibaren (7 Ara 23:30 – 11 Ara 20:23 arası kare yok); 5–7 Ara gece kareleri siyah. Supabase'e yükleme 11 Ara 20:24'te başladı; `fotograflar` id 1–32 test kareleri. Supabase'deki saatlik boşluklar yükleme hatası; o kareler SD'de. SD'nin tamamı Drive'da.
 
 ## Alınan kararlar
@@ -315,6 +317,9 @@ Ayrıntı ve saatler `data/gozlem_gunlugu.csv`'de. Saatler +03.
 - 16 Aralık: Eğim uzatma 6, 12, 24 ve 48 saatlik pencerelerle karşılaştırılır; testte en düşük MAE'yi veren pencere kalan saat için seçilir, `regresyon.json`'a ve `karar_modeli.h`'ye sabit olarak yazılır, web (T9) de bunu kullanır. Kalan saat ancak pencerenin en az %75'i dolu veriyle hesaplanır; kart yeniden başladıktan sonra bu süre dolana kadar kalan saat boş, YAKINDA_SULA çıkmaz. 16 Ara verisiyle seçilen pencere 48 saat (en az 36 saat veri).
 - 16 Aralık: Edanur ısıtıcıya ek olarak lamba ya da fan deneyebilir. `veri_hazirla.py` günlükteki "Lamba açıldı/kapatıldı" ve "Fan açıldı/kapatıldı" notlarından `isitici` gibi `lamba` ve `fan` sütunları üretir. Bunlar şimdilik model girdisi değildir.
 - 16 Aralık (Tolga'nın önerisi, Edanur onayladı): Kartta kalan saat tamponu yok (E5). Kart sunumda sadece ağaçla NORMAL / SULA gösterir; 15 Aralık'taki, kartın YAKINDA_SULA'yı kalan saatten alması kararı değişti. 48 saatlik tampon (5 dk'da bir 576 ölçüm, ~2,3 KB RTC belleği) sunumdan sonraya kalır. Kartın gönderdiği `nem_egimi` 6 saat olarak kalır. Kalan saat ve YAKINDA SULA sunumda web'de (T9) görünür.
+- 20 Aralık: B 17 Ara 21:55'te biter (bitki taşındı, toprak sensörünün kablosu ayrık); 17 Ara 21:55 – 18 Ara 15:00 geçersiz. Yeni parça C: 18 Ara 15:00'ten sunuma kadar SULA (ilk sarkma 18 Ara 11:20). C, sensör yeniden oturduğu için B ile aynı ölçekte olmayabilir.
+- 20 Aralık: Değerlendirme modeli aynı kalır (eğitim 4 Ara kuru ve A). Test iki ayrı tabloda raporlanır: (1) 5 Ara kuru ve B, (2) C. Son model C dahil tüm etiketli veriyle eğitilir. Toprak nemi regresyonu ve kalan saat penceresi yalnız B'de kalır.
+- 20 Aralık: T9 (web kalan saat kartı) sunumdan sonraya alındı; 16 Aralık'taki "kalan saat ve YAKINDA SULA sunumda web'de görünür" kısmı buna göre değişti.
 
 ## Bekleyen kararlar
 
