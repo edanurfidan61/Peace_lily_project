@@ -1,15 +1,15 @@
 {
-  "olusturma": "2026-12-17T10:59:11+03:00",
-  "veri_son": "2026-12-16T15:23:35+03:00",
+  "olusturma": "2026-12-20T19:36:06+03:00",
+  "veri_son": "2026-12-20T19:31:44+03:00",
   "kalan_saat": {
-    "sula_esigi_toprak_yuzde": 9.800000190734863,
+    "sula_esigi_toprak_yuzde": 15.600000381469727,
     "esik_yakinda_saat": 24.0,
     "egim_en_az": -0.01,
     "pencere_saat": 48,
     "en_az_doluluk": 0.75,
     "olcum_araligi_dk": 5.0,
     "aciklama": "egim: son pencere_saat saatteki toprağa en küçük kareler eğimi (%/saat); dolu süre: penceredeki ölçüm sayısı x ölçüm aralığı. Dolu süre >= en_az_doluluk x pencere_saat, egim < egim_en_az ve toprak > eşik ise kalan saat = (toprak - eşik) / -egim. Ağaç SULA değilse ve kalan saat < esik_yakinda_saat ise YAKINDA_SULA.",
-    "agac_olusturma": "2026-12-17T10:59:05+03:00"
+    "agac_olusturma": "2026-12-20T19:35:51+03:00"
   },
   "toprak_tahmini": {
     "ufuk_saat": 24,
@@ -21,55 +21,55 @@
       "isitici"
     ],
     "katsayilar": {
-      "toprak_yuzde": 0.5093258002468142,
-      "nem_egimi": -2.385244265905164,
-      "vpd_kpa": -3.413945006805592,
-      "isik_yuzde": 0.011730008933832359,
-      "isitici": 0.0
+      "toprak_yuzde": 0.8302174111148473,
+      "nem_egimi": -1.8639414789038198,
+      "vpd_kpa": -4.269266670336258,
+      "isik_yuzde": 0.008321657213462563,
+      "isitici": 1.5630489423257274
     },
-    "sabit": 13.337779328476444,
+    "sabit": 5.7327531349577825,
     "bolme": {
       "test_orani": 0.3,
-      "bolme_ani": "2026-12-14T12:57+03:00",
-      "egitim_satir": 451,
-      "test_satir": 319
+      "bolme_ani": "2026-12-15T10:18+03:00",
+      "egitim_satir": 707,
+      "test_satir": 429
     },
     "mae": {
       "regresyon": {
-        "egitim_mae": 0.623,
-        "egitim_satir": 451,
-        "test_mae": 1.758,
-        "test_satir": 319
+        "egitim_mae": 0.686,
+        "egitim_satir": 707,
+        "test_mae": 1.002,
+        "test_satir": 429
       },
       "degismez": {
-        "egitim_mae": 1.291,
-        "egitim_satir": 451,
-        "test_mae": 1.902,
-        "test_satir": 319
+        "egitim_mae": 1.172,
+        "egitim_satir": 707,
+        "test_mae": 0.775,
+        "test_satir": 429
       },
       "egim_uzatma_6sa": {
-        "egitim_mae": 2.704,
-        "egitim_satir": 410,
-        "test_mae": 4.54,
-        "test_satir": 319
+        "egitim_mae": 2.443,
+        "egitim_satir": 666,
+        "test_mae": 2.719,
+        "test_satir": 429
       },
       "egim_uzatma_12sa": {
-        "egitim_mae": 2.679,
-        "egitim_satir": 356,
-        "test_mae": 3.29,
-        "test_satir": 319
+        "egitim_mae": 2.228,
+        "egitim_satir": 612,
+        "test_mae": 2.298,
+        "test_satir": 429
       },
       "egim_uzatma_24sa": {
-        "egitim_mae": 1.655,
-        "egitim_satir": 248,
-        "test_mae": 2.284,
-        "test_satir": 319
+        "egitim_mae": 1.416,
+        "egitim_satir": 504,
+        "test_mae": 1.922,
+        "test_satir": 429
       },
       "egim_uzatma_48sa": {
-        "egitim_mae": 0.435,
-        "egitim_satir": 32,
-        "test_mae": 0.769,
-        "test_satir": 319
+        "egitim_mae": 0.496,
+        "egitim_satir": 288,
+        "test_mae": 1.718,
+        "test_satir": 429
       }
     }
   }

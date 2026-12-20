@@ -1,6 +1,6 @@
 {
-  "olusturma": "2026-12-17T10:59:05+03:00",
-  "veri_son": "2026-12-16T15:23:35+03:00",
+  "olusturma": "2026-12-20T19:35:51+03:00",
+  "veri_son": "2026-12-20T19:31:44+03:00",
   "sklearn": "1.10.0",
   "agac": {
     "max_depth": 3,
@@ -11,9 +11,10 @@
   "aciklama": "Eşik karşılaştırması: girdi <= esik ise sol dal. Boş (NaN) girdi bos_sola true ise sola gider. sklearn girdileri float32'ye çevirir; eşik float64 olarak saklanır.",
   "son_model": {
     "aciklama": "Karta gidecek model (T7: C başlık dosyası). Tüm etiketli satırlarla eğitildi.",
-    "satir": 1821,
+    "satir": 2811,
     "parcalar": {
-      "B": 1357,
+      "B": 1723,
+      "C": 624,
       "A": 365,
       "kuru_4ara": 63,
       "kuru_5ara": 36
@@ -25,33 +26,33 @@
       "isik_yuzde"
     ],
     "cikarilan_girdiler": [],
-    "sula_esigi_toprak_yuzde": 9.800000190734863,
+    "sula_esigi_toprak_yuzde": 15.600000381469727,
     "egitimde_en_dusuk_normal": 19.6,
-    "egitimde_en_yuksek_sula": 0.0,
+    "egitimde_en_yuksek_sula": 11.6,
     "dugumler": [
       {
         "dugum": 0,
         "girdi": "toprak_yuzde",
-        "esik": 9.800000190734863,
+        "esik": 15.600000381469727,
         "sol": 1,
         "sag": 2,
         "bos_sola": false,
-        "egitim_satir": 1821
+        "egitim_satir": 2811
       },
       {
         "dugum": 1,
         "sinif": "SULA",
-        "egitim_satir": 99
+        "egitim_satir": 723
       },
       {
         "dugum": 2,
         "sinif": "NORMAL",
-        "egitim_satir": 1722
+        "egitim_satir": 2088
       }
     ]
   },
   "degerlendirme_modeli": {
-    "aciklama": "Eğitim 4 Ara kuru parça ve A, test 5 Ara kuru parça ve B.",
+    "aciklama": "Eğitim 4 Ara kuru parça ve A, test 5 Ara kuru parça ve B; ek test C (ayrı tablo).",
     "satir": 428,
     "parcalar": {
       "A": 365,
@@ -89,7 +90,7 @@
       }
     ],
     "test": {
-      "satir": 1393,
+      "satir": 1759,
       "dogruluk": 1.0,
       "karisiklik": {
         "SULA": {
@@ -98,9 +99,27 @@
         },
         "NORMAL": {
           "SULA": 0,
-          "NORMAL": 1357
+          "NORMAL": 1723
         }
       }
+    },
+    "ek_test": {
+      "parcalar": {
+        "C": 624
+      },
+      "satir": 624,
+      "dogruluk": 1.0,
+      "karisiklik": {
+        "SULA": {
+          "SULA": 624,
+          "NORMAL": 0
+        },
+        "NORMAL": {
+          "SULA": 0,
+          "NORMAL": 0
+        }
+      },
+      "aciklama": "C: 18 Ara sarkması; toprak sensörü 18 Ara'da yeniden oturdu, B ile aynı ölçekte olmayabilir."
     }
   }
 }

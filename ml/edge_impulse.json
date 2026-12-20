@@ -1,0 +1,19 @@
+{
+  "aciklama": "Edge Impulse görüntü sınıflandırması sonucu (ml/sonuclar.py okur). Sınıflar fotoğraf etiketleri. karisiklik: satır gerçek, sütun tahmin; sütun sırası siniflar ile aynı. Doğrulama kümesinin sonucu kullanılmaz (ardışık kareler).",
+  "kaynak": "Edanur, 20 Aralık",
+  "model": "MobileNetV1 96x96 0.25",
+  "egitim_kare": 87,
+  "test_kare": 44,
+  "test_dogrulugu": 0.727,
+  "test_gunleri": {
+    "dik": "17 Ara",
+    "hafif_sarkmis": "19 Ara sabah",
+    "solmus": "20 Ara"
+  },
+  "siniflar": ["dik", "hafif_sarkmis", "solmus"],
+  "karisiklik": {
+    "dik": [8, 4, 0],
+    "hafif_sarkmis": [0, 14, 6],
+    "solmus": [2, 0, 10]
+  }
+}
