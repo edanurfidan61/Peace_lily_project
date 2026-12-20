@@ -1,6 +1,6 @@
 /* karar_modeli.h: OTOMATIK URETILDI (python ml/kart_basligi.py). Elle degistirme, yeniden uret.
  * Karar agaci: son model (tum etiketli veri; IMPLEMENTATION_PLAN.md T7, T8). Veri 2026-12-16T15:23:35+03:00'a kadar,
- * agac 2026-12-16T15:28:29+03:00, sklearn 1.10.0.
+ * agac 2026-12-17T10:59:05+03:00, sklearn 1.10.0.
  *
  * Kullanim (E5, durumBelirle):
  *   agacSulaMi(...) 1 ise SULA;

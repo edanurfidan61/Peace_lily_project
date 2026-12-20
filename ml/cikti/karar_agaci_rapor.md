@@ -1,6 +1,6 @@
 # Karar ağacı raporu
 
-Oluşturma: 2026-12-16T15:28:29+03:00. Veri: 2026-12-16T15:23:35+03:00'a kadar. sklearn 1.10.0, `DecisionTreeClassifier(max_depth=3, class_weight="balanced")`, eksik değerli satırlar dahil; kazancı sıfır bölmeler `min_impurity_decrease=1e-09` ile engellendi.
+Oluşturma: 2026-12-17T10:59:05+03:00. Veri: 2026-12-16T15:23:35+03:00'a kadar. sklearn 1.10.0, `DecisionTreeClassifier(max_depth=3, class_weight="balanced")`, eksik değerli satırlar dahil; kazancı sıfır bölmeler `min_impurity_decrease=1e-09` ile engellendi.
 
 ## Modeller
 
@@ -15,7 +15,7 @@ Oluşturma: 2026-12-16T15:28:29+03:00. Veri: 2026-12-16T15:23:35+03:00'a kadar. 
 
 ### Son model (karta gidecek)
 
-- Eğitim: 1827 satır (B 1363, A 365, kuru_4ara 63, kuru_5ara 36)
+- Eğitim: 1821 satır (B 1357, A 365, kuru_4ara 63, kuru_5ara 36)
 - Verilen girdiler: toprak_yuzde, nem_egimi, vpd_kpa, isik_yuzde; bölmede kullanılan: toprak_yuzde
 - Toprak dışında bir girdiyle bölme yok.
 - Sıfır kazanç koruması olmadan ağaç 3 düğüm; tahmin farkı 0 satır (ek düğümler kazancı sıfır bölmeler, iki kolu aynı sınıf).
@@ -24,26 +24,26 @@ Oluşturma: 2026-12-16T15:28:29+03:00. Veri: 2026-12-16T15:23:35+03:00'a kadar. 
 
 ## Test (değerlendirme modeli: 5 Ara kuru parça ve B)
 
-Doğruluk: 1.000 (1399/1399)
+Doğruluk: 1.000 (1393/1393)
 
 | gerçek | SULA | NORMAL |
 |---|---|---|
 | SULA | 36 | 0 |
-| NORMAL | 0 | 1363 |
+| NORMAL | 0 | 1357 |
 
 | parca | doğru | satır |
 |---|---|---|
 | kuru_5ara | 36 | 36 |
-| B | 1363 | 1363 |
+| B | 1357 | 1357 |
 
 ## Kartın kuralıyla karşılaştırma (ek tablo)
 
-Kartın gönderdiği `durum` ile `karar`, aynı satırlarda (1827 satır). Kartın kuralı ikiye indirilince (SULA / değil) etiketle aynı olan satır oranı: 0.541.
+Kartın gönderdiği `durum` ile `karar`, aynı satırlarda (1821 satır). Kartın kuralı ikiye indirilince (SULA / değil) etiketle aynı olan satır oranı: 0.539.
 
 | parca | karar | NORMAL | YAKINDA_SULA | SULA |
 |---|---|---|---|---|
 | A | NORMAL | 0 | 365 | 0 |
-| B | NORMAL | 0 | 524 | 839 |
+| B | NORMAL | 0 | 518 | 839 |
 | kuru_4ara | SULA | 0 | 0 | 63 |
 | kuru_5ara | SULA | 0 | 0 | 36 |
 
