@@ -76,3 +76,4 @@ zaman,olay,miktar_ml,aciklama,yazan
 2026-12-19T19:25+03:00,not,,"Ev WiFi'si kesildi (modem DHCP takıldı, yeniden başlatıldı); 19:25-20:01 arası buluta veri gitmedi, kamera kareleri sadece SD'de.",Edanur
 2026-12-19T20:01+03:00,not,,"WiFi geri geldi, veri akışı normal.",Edanur
 2026-12-20T13:10+03:00,not,,"19 ve 20 Ara'da ısıtıcı ve lamba açılmadı, sulama yok. Bitki solmuş (sarkma oranı 0,37), toprak %3,4.",Edanur
+2026-12-20T20:30+03:00,firmware_guncellendi,,"Sensör kartı 6c2c297 (sunum-sensor-6c2c297): demo modu, son model başlığı, SULA eşiği %15,6. Test sonrası kart fişten çekildi. 20:30-20:40 arası ThingSpeak ve Blynk'teki veri demo verisidir (demo işareti yok), analizde dışlanmalı.",Edanur
