@@ -44,6 +44,7 @@ zaman,olay,miktar_ml,aciklama,yazan
 2026-12-11T23:29+03:00,firmware_guncellendi,,"Kamera: GECE_CEKIM_DK 30->10 (yüklenirken commit edilmemişti)",Claude Code
 2026-12-11T23:31+03:00,not,,"SD'deki 23-31_gece karesi oda ışığı açıkken çekildi; gece etiketi yanlış",Claude Code
 2026-12-11T23:46+03:00,not,,"Toprak %43,9 tek ölçümlük sıçrama (öncesi ve sonrası ~%28): kamera T420'ye taşınırken sensöre dokunulmuş olabilir; geçersiz",Claude Code (Supabase)
+2026-12-12T00:06+03:00,not,,"12 Ara 00:06-00:31 toprak ölçümleri geçersiz; 00:30 kadraj ayarı sırasında sensöre dokunulmuş olabilir (%31,5-34,2 sıçrama, öncesi ve sonrası ~%28).",Edanur
 2026-12-12T00:45+03:00,ilk_sarkma,,"Sağdaki dış yapraklar biraz sarkmış, pörsüme yok. Toprak %26-27. Aynı gün taşındığı için sarkmada taşımanın da payı olabilir",Edanur
 2026-12-12T00:50+03:00,not,,"Kadraj ~00:30'da son haline getirildi. 00:50 ilk otomatik flaşlı gece karesi Supabase'e gitti (id 33, ışık %0)",Edanur
 2026-12-12T12:27+03:00,not,,"Hafif sarkma (dış yapraklar), solma yok. Toprak %25,8, hava nemi %56,8, 14,3°C. Karar: oda ısıtılmayacak, nem azaltılmayacak",Edanur
@@ -63,3 +64,12 @@ zaman,olay,miktar_ml,aciklama,yazan
 2026-12-16T20:10+03:00,yer_degisti,,"Kamera USB'si çıkarılıp takıldı, kadraj kaydı; 20:31'de yeniden ayarlandı. 20:10-20:31 kareleri etiketlemede geçersiz. Saat yaklaşık",Edanur
 2026-12-16T22:00+03:00,not,,"Isıtıcı kapatıldı",Edanur
 2026-12-16T22:00+03:00,not,,"Lamba kapatıldı",Edanur
+2026-12-17T21:55+03:00,yer_degisti,,"Bitki gece için mutfağa taşındı. Toprak sensörü saksıda, kablosu ayrık. Toprak verisi 17 Ara 21:55 - 18 Ara 15:00 geçersiz. 17 Ara ısıtma yapılmadı.",Edanur
+2026-12-18T10:33+03:00,not,,"Bitki alt kata geri getirildi, sensör kablosu takıldı. Toprak değeri %90'dan başlayıp ~15:00'e kadar inerek oturdu (%10,5); taşınma öncesi ~%20 ile aynı ölçekte olmayabilir.",Edanur
+2026-12-18T10:55+03:00,yer_degisti,,"Bitki eski yönüne çevrildi; elle kontrol: yapraklar dünkünden az dolgun.",Edanur
+2026-12-18T11:20+03:00,ilk_sarkma,,"Kamerada sarkma başladı (11:20-11:40), sarkma oranı 0,139 -> 0,23. 5 Ara'dan beri ilk gerçek sarkma.",Edanur
+2026-12-18T19:27+03:00,not,,"Isıtıcı açıldı (kademe 2). Her günkü 18:54 yerine 19:27'de açıldı.",Edanur
+2026-12-18T19:27+03:00,not,,"Lamba açıldı (beyaz ışık), ısıtıcıyla aynı saatlerde.",Edanur
+2026-12-18T19:40+03:00,not,,"Sarkma derinleşti: flaşlı gece karesinde yapraklar 10:50 karesine göre belirgin daha aşağıda. Toprak %8,1 (model SULA eşiği %9,8 altında; sensör 18 Ara'da yeniden oturduğu için ölçek kaymış olabilir).",Edanur
+2026-12-18T20:27+03:00,not,,"Isıtıcı kapatıldı.",Edanur
+2026-12-18T20:27+03:00,not,,"Lamba kapatıldı.",Edanur
